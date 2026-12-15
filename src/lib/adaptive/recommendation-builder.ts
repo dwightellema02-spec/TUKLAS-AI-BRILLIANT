@@ -66,7 +66,7 @@ export class RecommendationBuilder {
       bundle.practice.hintUsageCount
     } | Primary Mistake: ${bundle.mistake.primaryCategory || "None"} | Rule: ${
       decision.ruleCode
-    }`;
+    }${bundle.rma ? ` | RMA: ${bundle.rma.period} start ${bundle.rma.skillInFocus ? "EASY (focus topic)" : bundle.rma.startDifficulty ?? "-"}` : ""}`;
 
     // 4. Calculate expiration timestamp (e.g. 7 days)
     const expiresAt = new Date();
@@ -91,6 +91,9 @@ export class RecommendationBuilder {
         category: bundle.mistake.primaryCategory,
         pattern: bundle.mistake.pattern,
       },
+      // Phase 52: the RMA starting point that was used. Only the period and the starting difficulty: this record also reaches the
+      // learner's browser, and the support tier would hint at their classification.
+      ...(bundle.rma ? { rmaStartingPoint: { period: bundle.rma.period, startDifficulty: bundle.rma.startDifficulty, skillInFocus: bundle.rma.skillInFocus } } : {}),
     });
 
     const payload = {

@@ -4,3 +4,4 @@ export * from "./AdaptiveNextStepCard";
 export * from "./ProgressOverviewSection";
 export * from "./RecentActivityTimeline";
 export * from "./NeedHelpSection";
+export * from "./RmaStartingPointCard";

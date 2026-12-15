@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth, authFetch } from "@/lib/auth/auth-context";
-import { TeacherNav, StudentTable, MasteryDistributionCard, LessonAccessCard } from "@/components/teacher";
+import { TeacherNav, StudentTable, MasteryDistributionCard, LessonAccessCard, RmaResultsCard } from "@/components/teacher";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import {
@@ -314,6 +314,9 @@ export default function TeacherClassDetailPage({
             </div>
 
             <LessonAccessCard classId={classId} students={(classData.students || []).map((s: any) => ({ id: s.id, name: s.name }))} />
+
+            {/* Phase 52: the class's Rapid Mathematics Assessment results (BOSY/EOSY) */}
+            <RmaResultsCard key={`rma-${(classData.students || []).length}`} classId={classId} />
 
             {/* Assignments Section */}
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs space-y-4">

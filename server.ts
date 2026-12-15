@@ -32,6 +32,7 @@ import { MasteryEngine } from "./src/lib/mastery/index.ts";
 import { StudentDashboardService } from "./src/lib/dashboard/index.ts";
 import { TeacherService, TeacherAIService } from "./src/lib/teacher/index.ts";
 import { ClassroomService, ClassroomError } from "./src/lib/classroom/classroom-service.ts";
+import { RmaService } from "./src/lib/rma/index.ts";
 import { StructureService, StructureError } from "./src/lib/curriculum/structure-service.ts";
 import { PrivacyService, PrivacyError } from "./src/lib/privacy/privacy-service.ts";
 import { PRIVACY_NOTICE_VERSION, buildPrivacyNotice, privacySettingsFromEnv } from "./src/config/privacy-notice.ts";
@@ -3059,6 +3060,59 @@ app.post("/api/teacher/classes/:classId/lesson-access", async (req: Request, res
     return res.json({ data: await ClassroomService.getLessonAccess(actorOf(session), req.params.classId) });
   } catch (error) {
     return sendClassroomError(res, error, "Failed to change lesson access");
+  }
+});
+
+// -------------------------------------------------------------
+// PHASE 52: RAPID MATHEMATICS ASSESSMENT (RMA) RESULTS
+// The class teacher records each learner's BOSY/EOSY result as written on the official record; the summary, the coded
+// export and the learner's starting point come from them. Ownership is checked in RmaService (via ClassroomService).
+// -------------------------------------------------------------
+app.get("/api/teacher/classes/:classId/rma", async (req: Request, res: Response) => {
+  try {
+    const session = getSessionFromRequest(req);
+    if (!session) return res.status(401).json({ error: "Unauthorized: Please sign in." });
+    return res.json({ data: await RmaService.getClassView(actorOf(session), req.params.classId) });
+  } catch (error) {
+    return sendClassroomError(res, error, "Failed to load RMA results");
+  }
+});
+
+app.put("/api/teacher/classes/:classId/rma", async (req: Request, res: Response) => {
+  try {
+    const session = getSessionFromRequest(req);
+    if (!session) return res.status(401).json({ error: "Unauthorized: Please sign in." });
+    const out = await RmaService.saveClassResults(actorOf(session), req.params.classId, req.body ?? {});
+    return res.json({ data: out.view, saved: out.saved, cleared: out.cleared });
+  } catch (error) {
+    return sendClassroomError(res, error, "Failed to save RMA results");
+  }
+});
+
+app.get("/api/teacher/classes/:classId/rma/export", async (req: Request, res: Response) => {
+  try {
+    const session = getSessionFromRequest(req);
+    if (!session) return res.status(401).json({ error: "Unauthorized: Please sign in." });
+    const { filename, csv } = await RmaService.exportClassCsv(actorOf(session), req.params.classId);
+    await dbService.recordAudit({ actorId: session.userId, action: "rma.results.export", targetType: "classroom", targetId: req.params.classId, ip: req.ip }).catch(() => undefined);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Cache-Control", "no-store");
+    return res.send(csv);
+  } catch (error) {
+    return sendClassroomError(res, error, "Failed to export RMA results");
+  }
+});
+
+// The learner's own starting point from RMA (never the classification or score itself)
+app.get("/api/student/rma-focus", async (req: Request, res: Response) => {
+  try {
+    const session = getSessionFromRequest(req);
+    if (!session) return res.status(401).json({ error: "Unauthorized: Please sign in." });
+    if (session.role !== "STUDENT") return res.status(403).json({ error: "Forbidden: Student account required." });
+    return res.json({ data: await RmaService.studentFocus(session.userId) });
+  } catch (error) {
+    return sendClassroomError(res, error, "Failed to load your starting point");
   }
 });
 

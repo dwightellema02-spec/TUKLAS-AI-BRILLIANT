@@ -178,6 +178,8 @@ model User {
   createdAssessments      Assessment[]                     @relation("AssessmentAuthor")
   assessmentAttempts      AssessmentAttempt[]              @relation("StudentAssessmentAttempts")
   researchMetrics         ResearchMetricRecord[]           @relation("StudentResearchMetrics")
+  /// Phase 52: the learner's Rapid Mathematics Assessment results, as copied from the school's official record by the class teacher.
+  rmaResults              RmaResult[]                      @relation("StudentRmaResults")
 
   @@index([email])
   @@index([role])
@@ -953,9 +955,58 @@ model Classroom {
   assignments           Assignment[]
   assessmentAssignments AssessmentAssignment[]
   lessonUnlocks         LessonUnlock[]
+  rmaResults            RmaResult[]
+  rmaFocus              RmaClassFocus[]
 
   @@index([teacherId])
   @@index([gradeLevel])
+}
+
+/// Phase 52: the Beginning (BOSY) or End of School Year (EOSY) Rapid Mathematics Assessment.
+enum RmaPeriod {
+  BOSY
+  EOSY
+}
+
+/// Phase 52: one learner's RMA result for one period, copied by the class teacher from the school's official record. The score and the
+/// proficiency classification are stored exactly as recorded: the platform never estimates or recomputes the official classification.
+model RmaResult {
+  id               String    @id @default(uuid())
+  classroomId      String
+  studentId        String
+  period           RmaPeriod
+  /// raw score and number of items, as recorded (either may be missing when the record only gives a classification)
+  score            Int?
+  totalItems       Int?
+  /// the classification exactly as written on the official record, e.g. "Nearly Proficient"
+  proficiencyLevel String?
+  notes            String?
+  /// the teacher or administrator who entered it (kept as a plain id so erasing that account does not erase the learner's record)
+  recordedById     String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  classroom Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  student   User      @relation("StudentRmaResults", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([classroomId, studentId, period])
+  @@index([studentId])
+}
+
+/// Phase 52: the competencies a class's RMA results showed as weak, marked by the teacher (for example from the school's item analysis).
+/// They become the learners' suggested starting topics. Competency ids are kept as plain ids: a deleted competency is simply ignored.
+model RmaClassFocus {
+  id            String    @id @default(uuid())
+  classroomId   String
+  period        RmaPeriod
+  competencyIds String[]
+  updatedById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  classroom Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+
+  @@unique([classroomId, period])
 }
 
 /// Phase 39: a teacher opens a lesson that the course sequence would still keep locked, for a whole class (studentId = "")

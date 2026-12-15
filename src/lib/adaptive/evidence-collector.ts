@@ -10,12 +10,15 @@
 import { dbService } from "../db";
 import { ADAPTIVE_CONFIG } from "@/config/adaptive-learning";
 import { PrerequisiteChecker } from "./prerequisite-checker";
+import { RmaService } from "../rma/rma-service";
+import { RmaRepo } from "../rma/rma-repo";
 import type {
   AdaptiveEvidenceBundle,
   PracticeEvidence,
   MistakeEvidence,
   LearningPathEvidence,
   QuestionDifficulty,
+  RmaEvidence,
 } from "./adaptive-types";
 
 export class EvidenceCollector {
@@ -149,6 +152,27 @@ export class EvidenceCollector {
       nextRecommendedLessonId: studentProgress?.nextRecommended?.lessonId || null,
     };
 
+    // 5. Phase 52: RMA starting point (only consulted while practice evidence is still thin)
+    let rma: RmaEvidence | undefined;
+    if (totalAttempts < ADAPTIVE_CONFIG.minimumAttemptsForAdaptation) {
+      try {
+        const sp = await RmaService.startingPointFor(studentId);
+        if (sp) {
+          const competencyId = sp.focusCompetencyIds.length ? await RmaRepo.competencyOfSkill(skillId) : null;
+          rma = {
+            period: sp.period,
+            tier: sp.tier,
+            basis: sp.basis,
+            startDifficulty: sp.startDifficulty,
+            skillInFocus: !!competencyId && sp.focusCompetencyIds.includes(competencyId),
+          };
+        }
+      } catch (e) {
+        // the recommendation still works without it (it falls back to the usual first-practice rule)
+        console.warn("RMA starting point unavailable:", e instanceof Error ? e.message : e);
+      }
+    }
+
     return {
       studentId,
       skillId,
@@ -157,6 +181,7 @@ export class EvidenceCollector {
       skill: skillEvidence,
       mistake: mistakeEvidence,
       learningPath: learningPathEvidence,
+      ...(rma ? { rma } : {}),
       collectedAt: new Date(),
     };
   }

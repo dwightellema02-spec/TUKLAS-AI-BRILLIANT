@@ -26,6 +26,22 @@ export class AdaptiveDecisionRules {
     // If student has fewer attempts than required for a statistically valid sample
     // -------------------------------------------------------------
     if (practice.totalAttempts < ADAPTIVE_CONFIG.minimumAttemptsForAdaptation) {
+      // Phase 52: with an RMA record, the starting level follows it (and a topic the class's RMA marked as weak starts easy).
+      // The learner's own practice takes over as soon as there are enough attempts.
+      const rma = bundle.rma;
+      if (rma && (rma.startDifficulty || rma.skillInFocus)) {
+        const target: QuestionDifficulty = rma.skillInFocus ? "EASY" : (rma.startDifficulty as QuestionDifficulty);
+        const focusNote = rma.skillInFocus ? " This topic is one the class's RMA results showed needs more work." : "";
+        return {
+          decisionType: "INSUFFICIENT_EVIDENCE",
+          confidence: "LOW",
+          ruleCode: "RULE_RMA_STARTING_POINT",
+          ruleDescription: `Only ${practice.totalAttempts} attempts logged. Starting at ${target} questions, set from the learner's ${rma.period} Rapid Mathematics Assessment record.${focusNote} Their own practice takes over after ${ADAPTIVE_CONFIG.minimumAttemptsForAdaptation} attempts.`,
+          targetDifficulty: target,
+          recommendedActivityType: "PRACTICE_SET",
+          requiresRemediation: false,
+        };
+      }
       return {
         decisionType: "INSUFFICIENT_EVIDENCE",
         confidence: "LOW",

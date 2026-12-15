@@ -9,6 +9,7 @@ import {
   ProgressOverviewSection,
   RecentActivityTimeline,
   NeedHelpSection,
+  RmaStartingPointCard,
 } from "@/components/dashboard";
 import { findPracticeSetId } from "@/lib/practice/find-practice";
 import { StudentAssessmentsCard } from "@/components/assessment/StudentAssessmentsCard";
@@ -238,6 +239,7 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
     progressSummary,
     recentActivity,
     quickHelpTopics,
+    rmaStartingPoint,
   } = dashboardData;
 
   return (
@@ -278,6 +280,11 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
 
         <StudentAssessmentsCard onOpen={() => handleNav("/student/assessments")} />
         <StudentClassesCard onOpenLesson={(id) => handleNav(`/student/lessons/${id}`)} onOpenPractice={(id) => handleNav(`/student/practice/${id}`)} />
+
+        {/* Phase 52: where the learner starts, from the class's RMA results (never the classification itself) */}
+        {rmaStartingPoint && (
+          <RmaStartingPointCard data={rmaStartingPoint} onOpenLesson={(id) => handleNav(`/student/lessons/${id}`)} />
+        )}
 
         {/* 2. Continue Learning (Where did I stop? / What am I learning?) */}
         <ContinueLearningCard

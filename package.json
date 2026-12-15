@@ -82,7 +82,10 @@
     "test:phase48:pg": "tsx scripts/test-phase48-serverless.ts",
     "test:phase49": "tsx scripts/test-phase49-alignment.ts",
     "test:phase51": "AI_PROVIDER=local tsx scripts/test-phase51-subject-authorization.ts",
-    "test:phase51:pg": "tsx scripts/test-phase51-prisma.ts"
+    "test:phase51:pg": "tsx scripts/test-phase51-prisma.ts",
+    "test:phase52": "tsx scripts/test-phase52-units.ts && AI_PROVIDER=local tsx scripts/test-phase52-rma.ts",
+    "test:phase52:browser": "node scripts/test-phase52-browser.mjs",
+    "test:phase52:pg": "tsx scripts/test-phase52-prisma.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts",

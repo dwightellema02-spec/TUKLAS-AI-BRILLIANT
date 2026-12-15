@@ -13,6 +13,7 @@
 import { dbService, fallbackStore, prisma, hasValidDatabaseUrl } from "@/lib/db";
 import { AdaptiveEngine } from "@/lib/adaptive/adaptive-engine";
 import { MasteryEngine } from "@/lib/mastery/mastery-engine";
+import { RmaService } from "@/lib/rma/rma-service";
 import type {
   StudentDashboardDataDTO,
   ContinueLearningDTO,
@@ -70,6 +71,14 @@ export class StudentDashboardService {
     // 6. Resolve "Recent Activity" (Practice Sessions, Questions, Checkpoints)
     const recentActivity = await this.resolveRecentActivity(studentId);
 
+    // 6b. Phase 52: where the learner starts, from their class's RMA results (topics only; never the classification)
+    let rmaStartingPoint = null;
+    try {
+      rmaStartingPoint = await RmaService.studentFocus(studentId);
+    } catch (err) {
+      console.warn("Could not load the RMA starting point for the student dashboard:", err);
+    }
+
     // 7. Curated Quick Help Topics (DepEd MATATAG Grade 7 Mathematics)
     const quickHelpTopics: QuickHelpTopicDTO[] = [
       {
@@ -124,6 +133,7 @@ export class StudentDashboardService {
       progressSummary,
       recentActivity,
       quickHelpTopics,
+      rmaStartingPoint,
     };
   }
 

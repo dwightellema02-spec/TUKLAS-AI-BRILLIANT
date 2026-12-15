@@ -10,6 +10,16 @@ For a teacher running a first class. Everything here is done in the app; no tech
 ## Students join (2 minutes)
 Each student: open the site on their phone or laptop → **Sign In → Need a new account? Register here** → on their dashboard type the class code under **Join a class**. You can also add students by email from the class page.
 
+## Record the RMA results (BOSY, then EOSY)
+On the class page, find **Rapid Mathematics Assessment (RMA) results**.
+1. Choose **BOSY** (or **EOSY** at the end of the year) and type the **number of items** in the RMA.
+2. For each learner copy the **score** and the **classification exactly as written** on the school's RMA record. If the record uses a word that is not in the list, choose **Other** and type it as written. Leave a learner blank if there is no result.
+3. Open **Competencies the RMA showed as weak** and tick the competencies your class's results (for example the item analysis) showed as weak.
+4. **Save.** The summary shows how many learners are in each classification, the mean score and the Mean Percentage Score (MPS); after EOSY it also compares BOSY with EOSY for the same learners (descriptive only).
+5. **Export (coded, no names)** downloads the results with a code for each learner instead of the name, for the research data sheet.
+
+What learners see: a **Where you start** card with an encouraging note and the topics you ticked. They never see their classification or score. Learners without much practice yet start at easier or medium questions depending on their result; after three answers their own practice decides.
+
 ## A simple unit
 1. **Pre-test.** *Assessments → New →* kind **Pre-test**, choose 8–12 questions, **Create draft → Publish → Assign to a class** (pick the class and a due date). A pre-test can be taken **once** and students are **not shown the right answers** (so the post-test stays a fair comparison).
 2. **Lessons and practice.** On the class page choose **Create Assignment** and pick a lesson and/or a practice set and a due date. Students find it under *Assignments* on their dashboard. The AI tutor (and the voice button, on supported phones/browsers) is inside each lesson.

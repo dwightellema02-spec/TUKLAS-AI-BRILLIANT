@@ -10,5 +10,6 @@ export * from "./StudentTable";
 export * from "./StudentDetailView";
 export * from "./ClassInsightCards";
 export { LessonAccessCard } from "./LessonAccessCard";
+export { RmaResultsCard } from "./RmaResultsCard";
 export { AddUnitForm } from "./AddUnitForm";
 export { UnitStructureCard } from "./UnitStructureCard";

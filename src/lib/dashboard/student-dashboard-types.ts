@@ -105,4 +105,14 @@ export interface StudentDashboardDataDTO {
   progressSummary: ProgressSummaryDTO;
   recentActivity: RecentActivityItemDTO[];
   quickHelpTopics: QuickHelpTopicDTO[];
+  /** Phase 52: where the learner starts, from their class's Rapid Mathematics Assessment results (null when there is none) */
+  rmaStartingPoint?: RmaStudentFocusDTO | null;
+}
+
+/** Phase 52: no classification, no score and no support tier reach the learner. */
+export interface RmaStudentFocusDTO {
+  period: "BOSY" | "EOSY";
+  startDifficulty: "EASY" | "MEDIUM" | "HARD" | null;
+  message: string;
+  topics: Array<{ competencyId: string; code: string; statement: string; lessons: Array<{ id: string; title: string }> }>;
 }

@@ -76,6 +76,11 @@ export const PrivacyService = {
       prisma.practiceSet.findMany({ where: { createdById: userId }, select: { id: true, title: true, status: true, createdAt: true } }),
     ]);
     void w;
+    // Phase 52: the learner's RMA results (as recorded by their teacher)
+    const rmaResults = await prisma.rmaResult.findMany({
+      where: { studentId: userId },
+      select: { period: true, score: true, totalItems: true, proficiencyLevel: true, notes: true, createdAt: true, updatedAt: true, classroom: { select: { name: true, schoolYear: true } } },
+    });
     const data = {
       format: "tuklas-data-export-v1", exportedAt: new Date().toISOString(),
       note: "Everything this system holds about this account. Passwords are stored only in scrambled form and are not included.",
@@ -83,6 +88,7 @@ export const PrivacyService = {
       classesJoined: enrollments, classesTaught,
       learningProgress: progress, lessonSessions, checkpointAttempts, practiceSessions, questionAttempts,
       tutorConversations: conversations, mistakeAnalyses: mistakes, skillMastery: masteries, assessmentAttempts, adaptiveRecommendations: recommendations, researchMetrics: research,
+      rmaResults,
       contentAuthored: { lessons: authoredLessons, questions: authoredQuestions, practiceSets: authoredPracticeSets },
     };
     return data;
@@ -105,7 +111,7 @@ export const PrivacyService = {
     }
     if (!hasValidDatabaseUrl) {
       fallbackStore.users = fallbackStore.users.filter((u) => u.id !== userId);
-      for (const k of ["classroomEnrollments", "lessonUnlocks"] as const) (fallbackStore as any)[k] = ((fallbackStore as any)[k] as any[]).filter((r) => r.studentId !== userId);
+      for (const k of ["classroomEnrollments", "lessonUnlocks", "rmaResults"] as const) (fallbackStore as any)[k] = ((fallbackStore as any)[k] as any[]).filter((r) => r.studentId !== userId);
       savePersistedUsers();
       return { role: user.role };
     }
@@ -124,6 +130,9 @@ export const PrivacyService = {
       prisma.competency.updateMany({ where: { createdById: userId }, data: { createdById: null } }),
       prisma.skill.updateMany({ where: { createdById: userId }, data: { createdById: null } }),
       prisma.lessonUnlock.deleteMany({ where: { OR: [{ studentId: userId }, { createdById: userId }] } }),
+      // Phase 52: a learner's RMA results go with the account (foreign key); a teacher's name as the person who entered them does not
+      prisma.rmaResult.updateMany({ where: { recordedById: userId }, data: { recordedById: null } }),
+      prisma.rmaClassFocus.updateMany({ where: { updatedById: userId }, data: { updatedById: null } }),
       prisma.user.delete({ where: { id: userId } }),
     ]);
     return { role: user.role };
