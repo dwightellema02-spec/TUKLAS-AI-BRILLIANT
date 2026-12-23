@@ -40,14 +40,15 @@ const shot = async (p, name) => { if (shots) await p.screenshot({ path: `${shots
 const run = crypto.randomBytes(3).toString("hex");
 const T_EMAIL = `journey.teacher.${run}@example.edu`, S_EMAIL = `journey.student.${run}@example.edu`, PASS = "Sturdy-Pass1";
 
+// The sign-in form is a card on the home page (it used to be a pop-up there).
 async function signIn(page, email, password, { register = false, name = "" } = {}) {
-  await page.getByRole("button", { name: /Sign In/ }).first().click();
-  await page.getByRole("dialog").waitFor();
-  if (register) { await page.getByRole("button", { name: /Register here/ }).click(); await page.getByPlaceholder("e.g. Maria Cruz").fill(name); await page.getByTestId("accept-privacy").check(); }
-  await page.getByPlaceholder("name@school.edu.ph").fill(email);
-  await page.locator("input[type=password]").fill(password);
-  await page.getByRole("dialog").getByRole("button", { name: register ? "Create Account" : "Sign In", exact: true }).click();
-  await page.getByRole("dialog").waitFor({ state: "detached", timeout: 15000 });
+  const card = page.getByTestId("inline-auth");
+  await card.waitFor();
+  if (register) { await card.getByRole("tab", { name: /Register/ }).click(); await card.getByPlaceholder("e.g. Maria Cruz").fill(name); await card.getByTestId("accept-privacy").check(); }
+  await card.getByPlaceholder("name@school.edu.ph").fill(email);
+  await card.locator("input[type=password]").fill(password);
+  await card.locator("button[type=submit]").first().click();
+  await card.waitFor({ state: "detached", timeout: 15000 });
 }
 
 // -------- 0. the admin makes the teacher (production practice), and the teacher's questions

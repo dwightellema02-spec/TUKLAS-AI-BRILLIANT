@@ -7,6 +7,8 @@ export interface SectionProps extends HTMLAttributes<HTMLElement> {
   title?: string;
   description?: string;
   centered?: boolean;
+  /** "dark" keeps the heading readable on a navy background. */
+  tone?: "light" | "dark";
 }
 
 export function Section({
@@ -15,6 +17,7 @@ export function Section({
   title,
   description,
   centered = false,
+  tone = "light",
   className = "",
   children,
   ...props
@@ -22,22 +25,22 @@ export function Section({
   const alignment = centered ? "text-center items-center" : "text-left items-start";
 
   return (
-    <section id={id} className={`py-14 sm:py-20 lg:py-24 ${className}`} {...props}>
+    <section id={id} className={`py-14 sm:py-16 lg:py-20 scroll-mt-16 ${className}`} {...props}>
       <Container>
         {(badge || title || description) && (
           <div className={`flex flex-col mb-10 sm:mb-14 ${alignment}`}>
             {badge && (
-              <span className="inline-block text-xs font-semibold tracking-wider text-teal-700 uppercase bg-teal-50 px-3 py-1 rounded-full border border-teal-200/60 mb-3">
+              <span className="inline-block text-xs font-semibold tracking-wider text-tuklas-badge-amber-text uppercase bg-tuklas-badge-amber-bg px-3 py-1 rounded-full mb-3">
                 {badge}
               </span>
             )}
             {title && (
-              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
+              <h2 className={`text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight ${tone === "dark" ? "text-white" : "text-tuklas-topbar"}`}>
                 {title}
               </h2>
             )}
             {description && (
-              <p className="mt-3 text-base sm:text-lg text-slate-600 max-w-2xl leading-relaxed">
+              <p className={`mt-3 text-base sm:text-lg max-w-2xl leading-relaxed ${tone === "dark" ? "text-blue-100/80" : "text-slate-600"}`}>
                 {description}
               </p>
             )}

@@ -14,7 +14,7 @@ export function PrivacyNoticeView({ compact = false }: { compact?: boolean }) {
   return (
     <div data-testid="privacy-notice" className={compact ? "space-y-3 text-sm" : "space-y-5 text-sm sm:text-base"}>
       {notice.sections.map((s) => (
-        <section key={s.id}>
+        <section key={s.id} id={compact ? undefined : `privacy-${s.id}`} className="scroll-mt-24">
           <h2 className={compact ? "font-bold text-slate-900" : "text-lg font-bold text-slate-900"}>{s.title}</h2>
           {s.paragraphs.map((p, i) => <p key={i} className="text-slate-700 leading-relaxed mt-1">{p}</p>)}
         </section>

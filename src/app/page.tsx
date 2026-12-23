@@ -5,24 +5,20 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { AdaptiveLoopStrip } from "@/components/shared/AdaptiveLoop";
 import { useAuth } from "@/lib/auth/auth-context";
+import { useHomeText } from "@/lib/i18n/home-lang";
 import {
   BookOpen,
+  Check,
   CheckCircle2,
   TrendingUp,
   Award,
-  Sparkles,
   ArrowRight,
-  GraduationCap,
   Users,
-  Compass,
-  Layers,
   ChevronRight,
+  GraduationCap,
   ShieldCheck,
-  BrainCircuit,
-  HelpCircle,
-  BarChart3,
-  Calendar,
 } from "lucide-react";
 
 export interface LandingPageProps {
@@ -31,12 +27,26 @@ export interface LandingPageProps {
 
 export default function LandingPage({ onNavigate }: LandingPageProps) {
   const { user } = useAuth();
+  const text = useHomeText();
   const handleNav = (path: string) => {
     if (onNavigate) {
       onNavigate(path);
     } else {
       window.location.pathname = path;
     }
+  };
+
+  // Opens the privacy notice, at one of its parts when asked.
+  const openPrivacy = (part: string) => {
+    handleNav("/privacy");
+    if (!part) return;
+    const started = Date.now();
+    const find = () => {
+      const el = document.getElementById(`privacy-${part}`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      else if (Date.now() - started < 4000) window.setTimeout(find, 100);
+    };
+    window.setTimeout(find, 100);
   };
 
   const learningPillars = [
@@ -71,6 +81,41 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
         "Build consistent understanding across multiple signals and demonstrate long-term mathematical mastery.",
       icon: Award,
       color: "text-indigo-600 bg-indigo-50 border-indigo-100",
+    },
+  ];
+
+  const features = [
+    {
+      title: "For Grade 7 Learners",
+      icon: GraduationCap,
+      items: [
+        "A starting point set from Rapid Mathematics Assessment results. Learners never see their classification or score.",
+        "Lessons in course order with math notation, a number-line tool, videos and short checkpoints",
+        "Practice with 7 question types, step-by-step hints, retries and a history of past sessions",
+        "An AI tutor that guides with questions and hints, understands Taglish, and has an optional voice mode",
+        "Five mastery levels, plus pre-tests and post-tests from the teacher",
+      ],
+    },
+    {
+      title: "For Mathematics Teachers",
+      icon: Users,
+      items: [
+        "Classes with a 6-character code, assignments, and early lesson access",
+        "RMA results for BOSY and EOSY with a summary, and a coded export without names",
+        "Lessons written in the app or imported from a Word or PDF file",
+        "Question bank, practice sets, and pre- and post-tests with a comparison of results",
+        "A dashboard of who needs attention, and settings for how the AI tutor behaves",
+      ],
+    },
+    {
+      title: "For Administrators",
+      icon: ShieldCheck,
+      items: [
+        "Teacher accounts and verification of Mathematics teachers",
+        "Data export and account erasure when a person asks for them",
+        "Sign-in lockout after repeated failed attempts, session sign-out, and an activity log",
+        "Teachers see only their own classes",
+      ],
     },
   ];
 
@@ -134,100 +179,89 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
 
   return (
     <div className="flex flex-col">
-      {/* HERO SECTION */}
-      <section className="bg-tuklas-canvas border-b border-slate-200/60 py-8 sm:py-12">
-        <Container>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left: message, illustration, highlights */}
-            <div className="lg:col-span-7 space-y-6">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-tuklas-badge-amber-bg text-tuklas-badge-amber-text text-xs font-bold">
-                <GraduationCap className="w-3.5 h-3.5" />
-                DepEd MATATAG Aligned • Grade 7 Mathematics
+      {/* HERO: message and picture on the left, sign-in on the right */}
+      <section className="bg-gradient-to-br from-white via-[#F7FAFF] to-[#E6EDFC]">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-7 sm:pt-9 pb-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)] gap-8 lg:gap-9">
+            <div className="flex flex-col">
+              <span className="self-start inline-flex items-center px-3 py-1 rounded-full bg-tuklas-badge-amber-bg text-[13px] sm:text-[15px] font-semibold">
+                <span className="text-[#8A5A0B]">{text.hero.aligned}&nbsp;•&nbsp;</span>
+                <span className="text-[#1E3A7B]">{text.hero.subject}</span>
               </span>
-              <div>
-                <h1 className="text-4xl sm:text-5xl font-extrabold text-tuklas-topbar tracking-tight leading-tight">
-                  Discover. Learn. <span className="relative inline-block">Grow.<span className="absolute left-0 right-0 -bottom-1 h-1.5 rounded-full bg-tuklas-gold" aria-hidden="true" /></span>
-                </h1>
-                <p className="mt-3 text-lg font-semibold text-slate-700">
-                  Tuklas AI: Personalized Mathematics for Grade 7
-                </p>
-                <p className="mt-2 text-sm text-slate-600 max-w-xl leading-relaxed">
-                  Interactive lessons, practice with feedback, and a starting point matched to each learner.
-                </p>
-              </div>
+              <h1 className="mt-4 text-4xl sm:text-5xl font-extrabold text-tuklas-topbar tracking-tight leading-[1.1]">{text.hero.title}</h1>
+              <p className="mt-2.5 text-xl sm:text-2xl font-bold text-tuklas-topbar tracking-tight">{text.hero.subtitle}</p>
+              <p className="mt-3 text-[15px] sm:text-[17px] text-slate-800 leading-snug max-w-[600px]">{text.hero.body}</p>
 
-              <div className="relative rounded-2xl overflow-hidden shadow-card border border-white">
-                <img src="/images/hero-students-home.png" alt="Two Grade 7 learners in front of their school" className="w-full h-56 sm:h-72 object-cover object-center" />
-                <div className="absolute left-3 right-3 bottom-3 bg-white/85 backdrop-blur-md rounded-xl px-3 py-2 text-center">
-                  <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">The adaptive loop</span>
-                  <span className="text-[11px] sm:text-xs font-extrabold text-tuklas-primary tracking-wide">
-                    LEARN → THINK → ANSWER → FEEDBACK → UNDERSTAND THE MISTAKE → NEXT STEP
-                  </span>
+              <div className="mt-6 relative rounded-2xl overflow-hidden shadow-card lg:flex-1 lg:min-h-[348px] lg:max-h-[480px]">
+                <picture>
+                  <source media="(min-width: 640px)" srcSet="/images/hero-students-home-full.webp" />
+                  <img src="/images/hero-students-home.webp" alt={text.hero.pictureAlt} className="w-full h-56 sm:h-auto lg:absolute lg:inset-0 lg:h-full object-cover object-center" />
+                </picture>
+                <div className="hidden sm:flex flex-col absolute left-2 right-2 bottom-2 min-h-[calc(26%-0.5rem)] lg:min-h-[calc(23%-0.5rem)]">
+                  <AdaptiveLoopStrip title={text.loop.title} steps={text.loop.steps} />
                 </div>
               </div>
+              <div className="sm:hidden mt-3">
+                <AdaptiveLoopStrip title={text.loop.title} steps={text.loop.steps} />
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  { t: "Interactive lessons", d: "Videos, number lines and checkpoints." },
-                  { t: "Practice with feedback", d: "Hints and help with each mistake." },
-                  { t: "Adaptive next step", d: "Based on your own practice and RMA start." },
-                  { t: "Teacher dashboard", d: "Class progress and RMA results." },
-                ].map((f) => (
-                  <div key={f.t} className="flex items-start gap-3 bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-card">
-                    <CheckCircle2 className="w-5 h-5 text-mastery-mastered shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-bold text-slate-900">{f.t}</p>
-                      <p className="text-xs text-slate-500">{f.d}</p>
-                    </div>
-                  </div>
+              <ul className="mt-4 grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-4 gap-3">
+                {text.hero.checks.map((c) => (
+                  <li key={c} className="flex items-start gap-1.5 bg-white/70 rounded-xl border-[1.5px] border-[#C9D3E8] px-2.5 py-2 text-[13px] xl:text-xs xl:tracking-tight leading-snug font-semibold text-slate-900">
+                    <Check aria-hidden="true" className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" strokeWidth={2.6} />
+                    <span>{c}</span>
+                  </li>
                 ))}
-              </div>
-
-              <div className="p-3 rounded-xl bg-white/70 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-2">
-                <Sparkles className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                <span>
-                  <strong>Pilot build:</strong> the tutor uses a built-in rule-based engine unless an external AI model is configured, and has not yet been tested with real students.
-                </span>
-              </div>
+              </ul>
             </div>
 
-            {/* Right: sign in, privacy notice */}
-            <div className="lg:col-span-5 space-y-4" id="sign-in">
+            <div className="space-y-4" id="sign-in">
               {user ? (
-                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-3">
-                  <h2 className="text-xl font-extrabold text-slate-900">Welcome back, {user.name}!</h2>
-                  <p className="text-sm text-slate-600">You are signed in.</p>
-                  <Button variant="primary" fullWidth className="bg-tuklas-primary hover:bg-tuklas-primary-hover gap-2" onClick={() => handleNav(user.role === "TEACHER" ? "/teacher" : user.role === "ADMIN" ? "/admin" : "/student")}>
-                    <span>Go to my dashboard</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Button>
+                <div className="bg-white rounded-2xl border border-[#C9D3E8] shadow-[0_10px_30px_-12px_rgba(13,28,51,0.25)] p-6 space-y-3">
+                  <h2 className="text-2xl font-bold text-tuklas-topbar">{text.auth.welcomeBack}, {user.name}!</h2>
+                  <p className="text-sm text-slate-600">{text.auth.signedIn}</p>
+                  <button
+                    type="button"
+                    onClick={() => handleNav(user.role === "TEACHER" ? "/teacher" : user.role === "ADMIN" ? "/admin" : "/student")}
+                    className="w-full h-11 rounded-lg bg-tuklas-primary hover:bg-tuklas-primary-hover text-white font-semibold flex items-center justify-center gap-2"
+                  >
+                    {text.nav.dashboard}
+                    <ArrowRight aria-hidden="true" className="w-4 h-4" />
+                  </button>
                 </div>
               ) : (
                 <AuthModal inline isOpen onClose={() => {}} />
               )}
 
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-4 text-xs text-slate-600">
-                <p className="font-bold text-slate-800">Have a class code?</p>
-                <p className="mt-1">Sign in first, then type the 6-character code under <strong>Join a class</strong> on your dashboard.</p>
-              </div>
-
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-4 flex items-start gap-3">
-                <ShieldCheck className="w-5 h-5 text-tuklas-primary shrink-0" />
-                <div className="text-xs text-slate-600">
-                  <p className="font-bold text-slate-800">Security &amp; Privacy Notice (RA 10173)</p>
-                  <p className="mt-1">See what is collected, who can see it, and your rights under the Data Privacy Act of 2012. Research summaries use a code in place of your name.</p>
-                  <button type="button" onClick={() => handleNav("/privacy")} className="mt-1 text-tuklas-primary font-bold hover:underline">Read the privacy notice</button>
-                </div>
+              <div className="bg-white/80 rounded-2xl border border-[#C9D3E8] px-5 py-4">
+                <h2 className="text-[15px] sm:text-base font-bold text-tuklas-topbar flex items-center gap-2">
+                  <span aria-hidden="true">🔒</span>
+                  {text.privacy.title}
+                </h2>
+                <p className="mt-1.5 text-[13.5px] leading-snug text-slate-700">{text.privacy.body}</p>
+                <p className="mt-2 text-[13.5px] text-tuklas-primary">
+                  {([["", text.privacy.read], ["minors", text.privacy.guardian], ["rights", text.privacy.rights]] as const).map(([part, label], i) => (
+                    <React.Fragment key={label}>
+                      {i > 0 && <span aria-hidden="true"> • </span>}
+                      <button type="button" onClick={() => openPrivacy(part)} className="hover:underline font-medium">{label}</button>
+                    </React.Fragment>
+                  ))}
+                </p>
               </div>
             </div>
           </div>
-        </Container>
+
+          <div className="mt-7 pt-3 border-t border-[#C9D3E8] flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[13px] text-slate-600">
+            <p><strong className="font-semibold text-slate-700">{text.foot.stackLabel}</strong> {text.foot.stack}</p>
+            <p>{text.foot.study}</p>
+          </div>
+        </div>
       </section>
 
       {/* LEARNING CONCEPT SECTION */}
       <Section
-        id="how-it-works"
-        badge="Pedagogical Philosophy"
+        id="about"
+        badge="About Tuklas"
         title="Active, Problem-Based Learning"
         description="Traditional learning often asks students to passively listen. Tuklas AI replaces passive reading with active, step-by-step thinking."
         centered
@@ -260,14 +294,48 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
         </div>
       </Section>
 
+      {/* FEATURES */}
+      <Section
+        id="features"
+        badge="Features"
+        title="What Tuklas AI Does"
+        description="Tools for learners, Mathematics teachers and administrators."
+        centered
+        className="bg-tuklas-canvas border-y border-slate-200/80"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {features.map((f) => {
+            const Icon = f.icon;
+            return (
+              <Card key={f.title} className="p-6">
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-blue-50 text-tuklas-primary flex items-center justify-center">
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <h3 className="text-lg font-bold text-tuklas-topbar">{f.title}</h3>
+                </div>
+                <ul className="mt-4 space-y-2.5">
+                  {f.items.map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-sm text-slate-700 leading-snug">
+                      <Check aria-hidden="true" className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" strokeWidth={2.6} />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            );
+          })}
+        </div>
+      </Section>
+
       {/* STUDENT EXPERIENCE PREVIEW */}
       <Section
-        id="student-flow"
-        badge="Student Experience Preview"
+        id="how-it-works"
+        badge="How It Works"
         title="The Tuklas Learning Journey"
         description="Every topic guides students through a structured progression from first conceptual intuition to verified mastery."
         centered
-        className="bg-slate-50 border-y border-slate-200/80"
+        className="bg-white"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           {studentSteps.map((step, idx) => (
@@ -301,7 +369,7 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
         badge="Curriculum Structure Preview"
         title="Mathematics — Grade 7 (MATATAG)"
         description="Our initial scope focuses on Term 1, engineered with an extensible hierarchy to expand to all terms and subsequent grade levels."
-        className="bg-white"
+        className="bg-tuklas-canvas border-y border-slate-200/80"
       >
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {curriculumTerms.map((term) => (
@@ -344,7 +412,8 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
         badge="Educator Platform"
         title="Designed for Teachers & Classrooms"
         description="Tuklas AI will empower mathematics teachers with deep visibility into student comprehension and diagnostic misconception insights."
-        className="bg-slate-900 text-white"
+        tone="dark"
+        className="bg-tuklas-topbar text-white"
       >
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
           <div className="space-y-4">
@@ -424,7 +493,7 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
       </Section>
 
       {/* FINAL CALL TO ACTION */}
-      <section className="py-16 sm:py-20 bg-blue-50 border-t border-blue-100 text-center">
+      <section className="py-14 sm:py-16 bg-tuklas-canvas border-t border-slate-200/80 text-center">
         <Container>
           <div className="max-w-2xl mx-auto space-y-4">
             <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">

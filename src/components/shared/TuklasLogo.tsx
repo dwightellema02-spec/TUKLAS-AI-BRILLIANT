@@ -5,6 +5,8 @@ interface TuklasLogoProps {
   variant?: "horizontal" | "stacked";
   /** Subtitle beneath "Tuklas". Defaults to "Learn • Practice • Excel". Use "Teacher Portal • Grade 7" for Teacher views. */
   subtitle?: string;
+  /** "lg" is the larger home page logo; other pages use the default. */
+  size?: "md" | "lg";
   /** Optional className override */
   className?: string;
 }
@@ -12,6 +14,7 @@ interface TuklasLogoProps {
 export const TuklasLogo: React.FC<TuklasLogoProps> = ({
   variant = "horizontal",
   subtitle = "Learn • Practice • Excel",
+  size = "md",
   className = "",
 }) => {
   const icon = (
@@ -19,7 +22,7 @@ export const TuklasLogo: React.FC<TuklasLogoProps> = ({
       viewBox="0 0 64 54"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={variant === "stacked" ? "w-14 h-12 shrink-0" : "w-10 h-9 shrink-0"}
+      className={variant === "stacked" ? "w-[74px] h-[62px] shrink-0" : size === "lg" ? "w-11 h-10 min-[1400px]:w-14 min-[1400px]:h-12 shrink-0" : "w-10 h-9 shrink-0"}
       aria-hidden="true"
     >
       {/* Top 5-point glowing star */}
@@ -91,11 +94,11 @@ export const TuklasLogo: React.FC<TuklasLogoProps> = ({
     <div className={`flex items-center gap-2.5 select-none ${className}`}>
       {icon}
       <div className="flex flex-col leading-tight">
-        <span className="text-xl font-extrabold tracking-tight text-white leading-none">
+        <span className={`${size === "lg" ? "text-[22px] min-[1400px]:text-[27px]" : "text-xl"} font-extrabold tracking-tight text-white leading-none`}>
           Tuklas
         </span>
         {subtitle && (
-          <span className="mt-0.5 text-[10px] font-medium tracking-wide text-blue-200/90">
+          <span className={`${size === "lg" ? "mt-1 text-[10px] min-[1400px]:text-xs" : "mt-0.5 text-[10px]"} font-medium tracking-wide text-blue-200/90 whitespace-nowrap`}>
             {subtitle}
           </span>
         )}
