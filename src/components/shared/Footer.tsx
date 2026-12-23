@@ -1,5 +1,5 @@
 import React from "react";
-import { Logo } from "@/components/shared/Logo";
+import { TuklasLogo } from "@/components/shared/TuklasLogo";
 import { Badge } from "@/components/ui/Badge";
 import { siteConfig } from "@/config/site";
 import { Sparkles, ShieldCheck, BookOpen } from "lucide-react";
@@ -27,7 +27,7 @@ export function Footer({ onNavigate }: FooterProps) {
           {/* Brand Info */}
           <div className="md:col-span-1 space-y-4">
             <div className="bg-white/10 p-2 rounded-xl inline-block">
-              <Logo size="md" />
+              <TuklasLogo variant="horizontal" />
             </div>
             <p className="text-sm text-slate-400 leading-relaxed">
               {siteConfig.description}

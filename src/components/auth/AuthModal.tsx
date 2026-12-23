@@ -11,6 +11,8 @@ export interface AuthModalProps {
   onClose: () => void;
   defaultRole?: UserRole;
   onSuccess?: () => void;
+  /** Render the same form as a card in the page (home page) instead of a pop-up. */
+  inline?: boolean;
 }
 
 export function AuthModal({
@@ -18,6 +20,7 @@ export function AuthModal({
   onClose,
   defaultRole = "STUDENT",
   onSuccess,
+  inline = false,
 }: AuthModalProps) {
   const { login, register, quickLoginAs } = useAuth();
   const [isRegister, setIsRegister] = useState(false);
@@ -29,7 +32,7 @@ export function AuthModal({
   const [submitting, setSubmitting] = useState(false);
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
 
-  if (!isOpen) return null;
+  if (!isOpen && !inline) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,14 +108,36 @@ export function AuthModal({
     }
   };
 
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
-    >
-      <div className="relative w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
+  // A plain function (not a component), so typing does not remount the inputs.
+  const wrap = (children: React.ReactNode) =>
+    inline ? (
+      <div className="w-full bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden" data-testid="inline-auth">
+        {children}
+      </div>
+    ) : (
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
+      >
+        <div className="relative w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">{children}</div>
+      </div>
+    );
+
+  return wrap(
+    <>
+        {inline && (
+          <div className="px-6 pt-6">
+            <h2 className="text-xl font-extrabold text-slate-900">Welcome to Tuklas AI</h2>
+            <p className="text-xs text-slate-500 mt-1">Sign in with your school account</p>
+            <div className="mt-4 grid grid-cols-2 bg-slate-100 rounded-xl p-1 text-sm font-bold" role="tablist">
+              <button type="button" role="tab" aria-selected={!isRegister} onClick={() => { setIsRegister(false); setError(null); }} className={`py-2 rounded-lg transition-colors ${!isRegister ? "bg-white text-tuklas-primary shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>Sign In</button>
+              <button type="button" role="tab" aria-selected={isRegister} onClick={() => { setIsRegister(true); setError(null); }} className={`py-2 rounded-lg transition-colors ${isRegister ? "bg-white text-tuklas-primary shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>Register</button>
+            </div>
+          </div>
+        )}
         {/* Header */}
+        {!inline && (
         <div className="flex items-center justify-between p-5 border-b border-slate-100">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
@@ -130,6 +155,7 @@ export function AuthModal({
             <X className="w-5 h-5" />
           </button>
         </div>
+        )}
 
         <div className="p-6 space-y-5">
           {error && (
@@ -242,12 +268,13 @@ export function AuthModal({
               </label>
             )}
 
-            <Button variant="primary" fullWidth type="submit" disabled={submitting || (isRegister && !acceptedPrivacy)} className="mt-2">
-              {submitting ? "Processing..." : isRegister ? "Create Account" : "Sign In"}
+            <Button variant="primary" fullWidth type="submit" disabled={submitting || (isRegister && !acceptedPrivacy)} className={`mt-2 ${inline ? "bg-tuklas-primary hover:bg-tuklas-primary-hover py-2.5" : ""}`}>
+              {submitting ? "Processing..." : isRegister ? "Create Account" : inline ? "Sign In to Tuklas →" : "Sign In"}
             </Button>
           </form>
 
           {/* Toggle Register / Login */}
+          {!inline && (
           <div className="text-center pt-2 border-t border-slate-100">
             <button
               type="button"
@@ -262,8 +289,8 @@ export function AuthModal({
                 : "Need a new account? Register here"}
             </button>
           </div>
+          )}
         </div>
-      </div>
-    </div>
+    </>
   );
 }

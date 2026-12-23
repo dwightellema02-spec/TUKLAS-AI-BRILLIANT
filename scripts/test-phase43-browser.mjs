@@ -36,8 +36,9 @@ try {
   // student registers through the dialog
   const sctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
   const sp = await sctx.newPage();
-  await sp.goto(base + "/");
-  await sp.getByRole("button", { name: /Sign In/ }).first().click();
+  // The home page shows the sign-in form inline; the dialog is still used on the protected pages, so open it from /student.
+  await sp.goto(base + "/student");
+  await sp.getByRole("button", { name: /Sign In as Student/ }).click();
   await sp.getByRole("dialog").waitFor();
   await sp.getByRole("button", { name: /Register here/ }).click();
   await sp.getByPlaceholder("e.g. Maria Cruz").fill("Browser Pupil");

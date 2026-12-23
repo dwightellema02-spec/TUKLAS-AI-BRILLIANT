@@ -4,6 +4,8 @@ import { Section } from "@/components/shared/Section";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { AuthModal } from "@/components/auth/AuthModal";
+import { useAuth } from "@/lib/auth/auth-context";
 import {
   BookOpen,
   CheckCircle2,
@@ -28,6 +30,7 @@ export interface LandingPageProps {
 }
 
 export default function LandingPage({ onNavigate }: LandingPageProps) {
+  const { user } = useAuth();
   const handleNav = (path: string) => {
     if (onNavigate) {
       onNavigate(path);
@@ -132,54 +135,90 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
   return (
     <div className="flex flex-col">
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden pt-12 pb-16 sm:pt-20 sm:pb-24 lg:pt-28 lg:pb-32 bg-gradient-to-b from-white via-slate-50/60 to-white border-b border-slate-200/60">
+      <section className="bg-tuklas-canvas border-b border-slate-200/60 py-8 sm:py-12">
         <Container>
-          <div className="max-w-3xl mx-auto text-center">
-            {/* Top Pill / Status Tag */}
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium mb-6">
-              <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
-              <span>Pilot build</span>
-              <span className="text-slate-400">•</span>
-              <span className="text-teal-700 font-semibold">Grade 7 MATATAG Math</span>
-            </div>
-
-            {/* Main Heading */}
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.12]">
-              Learn. Practice. <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-teal-600 to-indigo-600">Discover.</span>
-            </h1>
-
-            {/* Supporting Text */}
-            <p className="mt-6 text-lg sm:text-xl text-slate-600 leading-relaxed max-w-2xl mx-auto font-normal">
-              Tuklas AI is an interactive learning platform designed to help students understand concepts, practice problem-solving, and track their learning progress.
-            </p>
-
-            {/* Primary Action Buttons */}
-            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={() => handleNav("/student")}
-                className="w-full sm:w-auto shadow-md shadow-blue-500/15"
-              >
-                <span>Start Learning</span>
-                <ArrowRight className="w-5 h-5 ml-1" />
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={() => handleNav("/teacher")}
-                className="w-full sm:w-auto"
-              >
-                <span>For Teachers</span>
-              </Button>
-            </div>
-
-            {/* Transparent Disclaimer Box */}
-            <div className="mt-10 p-3.5 sm:p-4 rounded-xl bg-slate-100/80 border border-slate-200/80 text-xs text-slate-600 max-w-xl mx-auto flex items-center justify-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-              <span>
-                <strong>Pilot build:</strong> the tutor uses a built-in rule-based engine unless an external AI model is configured, and has not yet been tested with real students.
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: message, illustration, highlights */}
+            <div className="lg:col-span-7 space-y-6">
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-tuklas-badge-amber-bg text-tuklas-badge-amber-text text-xs font-bold">
+                <GraduationCap className="w-3.5 h-3.5" />
+                DepEd MATATAG Aligned • Grade 7 Mathematics
               </span>
+              <div>
+                <h1 className="text-4xl sm:text-5xl font-extrabold text-tuklas-topbar tracking-tight leading-tight">
+                  Discover. Learn. <span className="relative inline-block">Grow.<span className="absolute left-0 right-0 -bottom-1 h-1.5 rounded-full bg-tuklas-gold" aria-hidden="true" /></span>
+                </h1>
+                <p className="mt-3 text-lg font-semibold text-slate-700">
+                  Tuklas AI: Personalized Mathematics for Grade 7
+                </p>
+                <p className="mt-2 text-sm text-slate-600 max-w-xl leading-relaxed">
+                  Interactive lessons, practice with feedback, and a starting point matched to each learner.
+                </p>
+              </div>
+
+              <div className="relative rounded-2xl overflow-hidden shadow-card border border-white">
+                <img src="/images/hero-students-home.png" alt="Two Grade 7 learners in front of their school" className="w-full h-56 sm:h-72 object-cover object-center" />
+                <div className="absolute left-3 right-3 bottom-3 bg-white/85 backdrop-blur-md rounded-xl px-3 py-2 text-center">
+                  <span className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">The adaptive loop</span>
+                  <span className="text-[11px] sm:text-xs font-extrabold text-tuklas-primary tracking-wide">
+                    LEARN → THINK → ANSWER → FEEDBACK → UNDERSTAND THE MISTAKE → NEXT STEP
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { t: "Interactive lessons", d: "Videos, number lines and checkpoints." },
+                  { t: "Practice with feedback", d: "Hints and help with each mistake." },
+                  { t: "Adaptive next step", d: "Based on your own practice and RMA start." },
+                  { t: "Teacher dashboard", d: "Class progress and RMA results." },
+                ].map((f) => (
+                  <div key={f.t} className="flex items-start gap-3 bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-card">
+                    <CheckCircle2 className="w-5 h-5 text-mastery-mastered shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">{f.t}</p>
+                      <p className="text-xs text-slate-500">{f.d}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-3 rounded-xl bg-white/70 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-2">
+                <Sparkles className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Pilot build:</strong> the tutor uses a built-in rule-based engine unless an external AI model is configured, and has not yet been tested with real students.
+                </span>
+              </div>
+            </div>
+
+            {/* Right: sign in, privacy notice */}
+            <div className="lg:col-span-5 space-y-4" id="sign-in">
+              {user ? (
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-3">
+                  <h2 className="text-xl font-extrabold text-slate-900">Welcome back, {user.name}!</h2>
+                  <p className="text-sm text-slate-600">You are signed in.</p>
+                  <Button variant="primary" fullWidth className="bg-tuklas-primary hover:bg-tuklas-primary-hover gap-2" onClick={() => handleNav(user.role === "TEACHER" ? "/teacher" : user.role === "ADMIN" ? "/admin" : "/student")}>
+                    <span>Go to my dashboard</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                </div>
+              ) : (
+                <AuthModal inline isOpen onClose={() => {}} />
+              )}
+
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-4 text-xs text-slate-600">
+                <p className="font-bold text-slate-800">Have a class code?</p>
+                <p className="mt-1">Sign in first, then type the 6-character code under <strong>Join a class</strong> on your dashboard.</p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-card p-4 flex items-start gap-3">
+                <ShieldCheck className="w-5 h-5 text-tuklas-primary shrink-0" />
+                <div className="text-xs text-slate-600">
+                  <p className="font-bold text-slate-800">Security &amp; Privacy Notice (RA 10173)</p>
+                  <p className="mt-1">See what is collected, who can see it, and your rights under the Data Privacy Act of 2012. Research summaries use a code in place of your name.</p>
+                  <button type="button" onClick={() => handleNav("/privacy")} className="mt-1 text-tuklas-primary font-bold hover:underline">Read the privacy notice</button>
+                </div>
+              </div>
             </div>
           </div>
         </Container>

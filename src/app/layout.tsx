@@ -3,6 +3,8 @@ import { Navbar } from "@/components/shared/Navbar";
 import { Footer } from "@/components/shared/Footer";
 import { PrivacyGate } from "@/components/privacy/PrivacyGate";
 import { ConnectionNotice } from "@/components/shared/ConnectionNotice";
+import { LearnerShell } from "@/components/shared/LearnerShell";
+import { useAuth } from "@/lib/auth/auth-context";
 
 export interface RootLayoutProps {
   children: ReactNode;
@@ -15,8 +17,21 @@ export default function RootLayout({
   currentPath = "/",
   onNavigate,
 }: RootLayoutProps) {
+  const { user } = useAuth();
+  // Signed-in learners get the learner layout (sidebar / bottom tabs) on their pages; everyone else keeps the top bar.
+  if (user?.role === "STUDENT" && currentPath.startsWith("/student")) {
+    return (
+      <>
+        <LearnerShell currentPath={currentPath} onNavigate={onNavigate} footer={<Footer onNavigate={onNavigate} />}>
+          {children}
+        </LearnerShell>
+        <PrivacyGate />
+        <ConnectionNotice />
+      </>
+    );
+  }
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 selection:bg-teal-100 selection:text-teal-900">
+    <div className="min-h-screen flex flex-col bg-tuklas-canvas text-slate-900 selection:bg-teal-100 selection:text-teal-900">
       <Navbar currentPath={currentPath} onNavigate={onNavigate} />
       <main className="flex-1" id="main-content">
         {children}

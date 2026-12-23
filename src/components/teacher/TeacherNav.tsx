@@ -10,6 +10,7 @@ import {
   Sparkles,
   LogOut,
   ArrowLeft,
+  Settings2,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -31,10 +32,11 @@ export function TeacherNav({ currentTab, onNavigate, onAskAI }: TeacherNavProps)
     { id: "practice", label: "Practice Sets", href: "/teacher/practice-sets", icon: CheckCircle2 },
     { id: "assessments", label: "Assessments", href: "/teacher/assessments", icon: ClipboardCheck },
     { id: "research", label: "Research Analytics", href: "/teacher/research", icon: BarChart3 },
+    { id: "ai", label: "AI Settings", href: "/teacher/ai-settings", icon: Settings2 },
   ];
 
   return (
-    <div className="bg-white border-b border-slate-200/90 sticky top-16 z-30 shadow-2xs">
+    <div className="bg-tuklas-sidebar border-b border-white/10 sticky top-16 z-30">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-14">
           {/* Navigation Links */}
@@ -48,8 +50,8 @@ export function TeacherNav({ currentTab, onNavigate, onAskAI }: TeacherNavProps)
                   onClick={() => onNavigate(item.href)}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
                     isActive
-                      ? "bg-teal-600 text-white shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                      ? "bg-tuklas-nav-active text-white shadow-nav-active"
+                      : "text-blue-100/85 hover:text-white hover:bg-white/10"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -66,9 +68,9 @@ export function TeacherNav({ currentTab, onNavigate, onAskAI }: TeacherNavProps)
                 variant="outline"
                 size="sm"
                 onClick={onAskAI}
-                className="gap-1.5 text-xs text-indigo-700 bg-indigo-50 border-indigo-200 hover:bg-indigo-100 h-8"
+                className="gap-1.5 text-xs text-white bg-white/10 border-white/25 hover:bg-white/20 h-8"
               >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                 <span className="hidden sm:inline">AI Teaching Assistant</span>
                 <span className="sm:hidden">AI</span>
               </Button>
@@ -78,7 +80,7 @@ export function TeacherNav({ currentTab, onNavigate, onAskAI }: TeacherNavProps)
               variant="ghost"
               size="sm"
               onClick={() => logout()}
-              className="text-xs text-slate-500 hover:text-red-600 h-8 px-2"
+              className="text-xs text-blue-200 hover:text-red-300 hover:bg-white/10 h-8 px-2"
               title="Sign Out"
             >
               <LogOut className="w-3.5 h-3.5" />

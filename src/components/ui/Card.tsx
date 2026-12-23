@@ -16,7 +16,7 @@ export function Card({
 
   return (
     <div
-      className={`bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden ${hoverClasses} ${className}`}
+      className={`bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden ${hoverClasses} ${className}`}
       {...props}
     >
       {children}

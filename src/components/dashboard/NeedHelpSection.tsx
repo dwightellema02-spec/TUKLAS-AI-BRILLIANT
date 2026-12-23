@@ -15,13 +15,15 @@ export function NeedHelpSection({
   onOpenGeneralChat,
 }: NeedHelpSectionProps) {
   return (
-    <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-blue-950 text-white rounded-3xl p-6 sm:p-8 shadow-md relative overflow-hidden mb-8">
+    <div className="bg-gradient-to-br from-tuklas-sidebar via-tuklas-topbar to-tuklas-navy-btn text-white rounded-2xl p-6 sm:p-8 shadow-card relative overflow-hidden mb-8">
       {/* Decorative ambient gradients */}
       <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-64 h-64 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative z-10 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+          <img src="/images/tuklas-ai-robot.png" alt="" aria-hidden="true" className="w-16 sm:w-20 h-auto shrink-0 object-contain" />
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-300 bg-teal-950/60 px-2.5 py-0.5 rounded-full border border-teal-800/60">
               <Sparkles className="w-3.5 h-3.5 text-teal-300" />
@@ -34,12 +36,13 @@ export function NeedHelpSection({
               Stuck on integers or want a step-by-step hint? Ask Tuklas AI for friendly explanations, visual diagrams, or real-life examples.
             </p>
           </div>
+          </div>
 
           <Button
             variant="primary"
             size="md"
             onClick={onOpenGeneralChat}
-            className="gap-2 bg-gradient-to-r from-teal-500 to-blue-500 hover:from-teal-400 hover:to-blue-400 text-slate-950 font-black shadow-md shrink-0"
+            className="gap-2 bg-white! text-tuklas-navy-btn! hover:bg-blue-50! font-black shadow-md shrink-0"
           >
             <MessageSquare className="w-4 h-4" />
             <span>Ask Tuklas AI</span>

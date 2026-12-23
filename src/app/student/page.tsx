@@ -15,6 +15,7 @@ import { findPracticeSetId } from "@/lib/practice/find-practice";
 import { StudentAssessmentsCard } from "@/components/assessment/StudentAssessmentsCard";
 import { StudentClassesCard } from "@/components/classroom/StudentClassesCard";
 import { AITutorPanel } from "@/components/ai/AITutorPanel";
+import { OPEN_TUTOR_EVENT } from "@/components/shared/LearnerShell";
 import type { StudentDashboardDataDTO } from "@/lib/dashboard/student-dashboard-types";
 import type { AdaptiveRecommendationDTO } from "@/lib/adaptive/adaptive-types";
 import {
@@ -162,6 +163,13 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
     setAiTutorOpen(true);
   };
 
+  // The learner layout's "AI Tutor" buttons ask the dashboard to open its tutor panel.
+  useEffect(() => {
+    const open = () => handleOpenGeneralChat();
+    window.addEventListener(OPEN_TUTOR_EVENT, open);
+    return () => window.removeEventListener(OPEN_TUTOR_EVENT, open);
+  });
+
   // 1. Unauthenticated Gate
   if (!authLoading && !user) {
     return (
@@ -243,30 +251,8 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
   } = dashboardData;
 
   return (
-    <div className="py-8 sm:py-12 bg-slate-50/70 min-h-[calc(100vh-140px)]">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Navigation Breadcrumb / Top Bar */}
-        <div className="flex items-center justify-between mb-6">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleNav("/")}
-            className="gap-2 text-slate-600 text-xs hover:text-slate-900"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Home</span>
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => logout()}
-            className="text-xs text-slate-500 hover:text-red-600"
-          >
-            <span>Sign Out</span>
-          </Button>
-        </div>
-
+    <div className="py-6 sm:py-8 min-h-[calc(100vh-140px)]">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* 1. Welcome Section */}
         <WelcomeHeader
           studentName={student.name}
@@ -279,7 +265,7 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
         />
 
         <StudentAssessmentsCard onOpen={() => handleNav("/student/assessments")} />
-        <StudentClassesCard onOpenLesson={(id) => handleNav(`/student/lessons/${id}`)} onOpenPractice={(id) => handleNav(`/student/practice/${id}`)} />
+        <div id="my-classes" className="scroll-mt-20"><StudentClassesCard onOpenLesson={(id) => handleNav(`/student/lessons/${id}`)} onOpenPractice={(id) => handleNav(`/student/practice/${id}`)} /></div>
 
         {/* Phase 52: where the learner starts, from the class's RMA results (never the classification itself) */}
         {rmaStartingPoint && (
@@ -312,12 +298,14 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
         />
 
         {/* 4. Current Progress & Skill Mastery (How am I progressing?) */}
+        <div id="my-progress" className="scroll-mt-20">
         <ProgressOverviewSection
           unit={curriculum.unit}
           progressSummary={progressSummary}
           onNavigateSkill={(skillId) => handleNav(`/student/mastery/${skillId}`)}
           onViewAllSkills={() => handleNav("/student/learning-path")}
         />
+        </div>
 
         {/* 5. Recent Activity Timeline */}
         <RecentActivityTimeline
@@ -327,11 +315,13 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
         />
 
         {/* 6. Where can I get help? (Need Help? [Ask Tuklas AI]) */}
+        <div id="ai-tutor" className="scroll-mt-20">
         <NeedHelpSection
           topics={quickHelpTopics}
           onSelectTopic={handleSelectHelpTopic}
           onOpenGeneralChat={handleOpenGeneralChat}
         />
+        </div>
       </div>
 
       {/* Embedded AI Tutor Panel */}
