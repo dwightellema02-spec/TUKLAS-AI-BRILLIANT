@@ -61,7 +61,7 @@ export default function App() {
   const navigate = (path: string) => {
     if (typeof window !== "undefined") {
       window.history.pushState({}, "", path);
-      setCurrentPath(path);
+      setCurrentPath(path.split(/[?#]/)[0] || "/"); // the page is chosen by the path alone; "?tab=..." stays in the address
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };

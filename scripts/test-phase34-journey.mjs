@@ -85,7 +85,8 @@ await q({ type: "NUMERIC_INPUT", prompt: `Compute $5 - 9$ [${run}]`, questionDat
 await q({ type: "MULTIPLE_CHOICE", prompt: `The opposite of $-6$ is… [${run}]`, questionData: { choices: [{ id: "a", text: "$6$" }, { id: "b", text: "$-6$" }], correctAnswer: "a" } });
 
 // -------- 2. TEACHER: pre-test through the screens
-await tp.goto(base + "/teacher/assessments");
+const openBank = async () => { await tp.goto(base + "/teacher/assessments"); await tp.getByRole("tab", { name: /Builder & Bank/ }).click(); };
+await openBank();
 async function makeAssessment(title, kind) {
   await tp.getByTestId("new-assessment").click();
   await tp.getByTestId("asm-title").fill(title);
@@ -208,7 +209,7 @@ await sp.waitForLoadState("networkidle").catch(() => {});
 check(/Integers warm-up/.test(await sp.locator("body").innerText()), "the finished practice appears in the student's history");
 
 // -------- 6. POST-TEST and the teacher's comparison
-await tp.goto(base + "/teacher/assessments");
+await openBank();
 await makeAssessment("Post-test " + run, "POST_TEST");
 await sp.goto(base + "/student/assessments");
 const prow = sp.getByTestId("assessment-row").filter({ hasText: "Post-test " + run });
@@ -230,16 +231,16 @@ check(/100%/.test(await sp.getByTestId("assessment-result").innerText()), "the s
 
 await tp.goto(base + "/teacher/assessments");
 await tp.getByTestId("compare-panel").waitFor();
-await tp.getByTestId("cmp-class").selectOption({ label: "Grade 7 – Rizal" });
+await tp.getByTestId("cmp-class").selectOption({ label: "Grade 7 – Rizal (1 Learner)" });
 await tp.getByTestId("cmp-pre").selectOption({ label: "Pre-test " + run });
 await tp.getByTestId("cmp-post").selectOption({ label: "Post-test " + run });
-await tp.getByTestId("cmp-run").click();
 await tp.getByTestId("cmp-result").waitFor();
 const cmpText = await tp.getByTestId("cmp-result").innerText();
 check(/100%/.test(cmpText) && /\+\d/.test(cmpText) && /1 student/.test(cmpText), `the teacher compares pre and post for the class and sees an improvement (${cmpText.replace(/\n+/g, " | ").slice(0, 140)})`);
 await shot(tp, "teacher-compare");
 
 // -------- 7. TEACHER: results, student list, archive
+await tp.getByRole("tab", { name: /Builder & Bank/ }).click();
 const prow2 = tp.getByTestId("teacher-assessment").filter({ hasText: "Pre-test " + run });
 await prow2.getByTestId("view-results").click();
 await tp.getByTestId("results-students").waitFor();
@@ -248,7 +249,7 @@ check(/Juan dela Cruz/.test(tbl) && /Completed/.test(tbl), "the teacher sees the
 await tp.goto(base + "/teacher/students");
 await tp.waitForLoadState("networkidle").catch(() => {});
 check(/Juan dela Cruz/.test(await tp.locator("body").innerText()), "the student appears in the teacher's student list");
-await tp.goto(base + "/teacher/assessments");
+await openBank();
 tp.once("dialog", (d) => d.accept());
 await tp.getByTestId("teacher-assessment").filter({ hasText: "Post-test " + run }).getByTestId("archive-assessment").click();
 await tp.getByText(/is archived/).waitFor();

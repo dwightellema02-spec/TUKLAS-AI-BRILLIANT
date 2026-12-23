@@ -73,7 +73,7 @@ export function LessonAccessPanel({ access, learners, readOnly }: { access: Less
   const off = busy || readOnly;
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2.34fr)] items-start">
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2.34fr)] items-start">
       <Panel title="Who can start early">
         <p className="text-sm text-slate-600 leading-relaxed">Learners take the lessons in order and cannot start one until the one before it is finished. Open a lesson here to let your class, or one learner, start it early, for example to catch up or move ahead. This does not change anyone's progress.</p>
         <label htmlFor="lesson-access-scope" className={`${fieldLabel} mt-4`}>Open for</label>

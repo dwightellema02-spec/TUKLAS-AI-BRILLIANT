@@ -1,27 +1,16 @@
-import React, { ReactNode, useState } from "react";
+import React, { useState } from "react";
 import { rmaLevelStyle } from "@/components/teacher/classroom/rma-style";
+import { StatTile } from "@/components/ui/StatTile";
 import { btnLink, btnOutline, btnPrimary } from "@/components/ui/styles";
 import { ClassRma, RMA_PERIOD_NAME, RmaPeriod, rmaNumber } from "@/lib/teacher/use-class-rma";
 
 const percent = (n: number) => `${Number(n.toFixed(1))}%`;
-const tile = "rounded-xl border border-[#D9E2F5] bg-[#F8FAFF] px-4 py-3.5 min-w-0";
-
-function Tile({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
-  return (
-    <div className={tile}>
-      <p className="text-sm font-medium text-tuklas-topbar">{label}</p>
-      <p className="mt-1.5 text-xl min-[1500px]:text-[23px] font-bold text-tuklas-topbar leading-tight">{value}</p>
-      <div className="mt-1.5 text-sm text-slate-600 leading-snug">{children}</div>
-    </div>
-  );
-}
-
 /** How many learners are at each classification, highest first. The numbers are always written in the list below the bar. */
 function ClassificationBar({ rma }: { rma: ClassRma }) {
   const { withClassification, levels } = rma.view!.summary[rma.period];
   const ordered = [...levels.filter((l) => l.known).reverse(), ...levels.filter((l) => !l.known)];
   return (
-    <div className={`${tile} sm:col-span-2 xl:col-span-1`}>
+    <div className="rounded-xl border border-[#D9E2F5] bg-[#F8FAFF] px-4 py-3.5 min-w-0 sm:col-span-2 xl:col-span-1">
       <p className="text-sm font-medium text-tuklas-topbar">RMA Classifications</p>
       {withClassification === 0 ? (
         <p className="mt-2 text-sm text-slate-600">No classification is recorded for {rma.period} yet.</p>
@@ -76,18 +65,18 @@ export function RmaSummaryPanel({ rma, onSwitchPeriod }: { rma: ClassRma; onSwit
       </div>
 
       <div data-testid={`rma-summary-${rma.period}`} className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,2.25fr)]">
-        <Tile label="Mean Score" value={<><span data-testid="rma-mean">{rmaNumber(s.meanScore)}</span>{s.commonTotalItems ? ` / ${s.commonTotalItems}` : ""}</>}>
+        <StatTile label="Mean Score" value={<><span data-testid="rma-mean">{rmaNumber(s.meanScore)}</span>{s.commonTotalItems ? ` / ${s.commonTotalItems}` : ""}</>}>
           {s.withScore === 0 ? "No score is recorded yet" : s.commonTotalItems ? `Out of ${s.commonTotalItems} items` : "The number of items differs"}
-        </Tile>
+        </StatTile>
         {s.mps === null && s.meanPercent !== null ? (
-          <Tile label="Average Percentage" value={rmaNumber(s.meanPercent, "%")}>The number of items differs, so there is no MPS</Tile>
+          <StatTile label="Average Percentage" value={rmaNumber(s.meanPercent, "%")}>The number of items differs, so there is no MPS</StatTile>
         ) : (
-          <Tile label="Mean Percentage Score (MPS)" value={<span data-testid="rma-mps">{rmaNumber(s.mps, "%")}</span>}>{s.mps === null ? "Needs scores and the number of items" : "Mean score ÷ items × 100"}</Tile>
+          <StatTile label="Mean Percentage Score (MPS)" value={<span data-testid="rma-mps">{rmaNumber(s.mps, "%")}</span>}>{s.mps === null ? "Needs scores and the number of items" : "Mean score ÷ items × 100"}</StatTile>
         )}
-        <Tile label="Weak Competencies Identified" value={marked.length === 0 ? "None marked" : <>{marked.length} <span className="hidden min-[1560px]:inline">Priority </span>{marked.length === 1 ? "Competency" : "Competencies"}</>}>
+        <StatTile label="Weak Competencies Identified" value={marked.length === 0 ? "None marked" : <>{marked.length} <span className="hidden min-[1560px]:inline">Priority </span>{marked.length === 1 ? "Competency" : "Competencies"}</>}>
           {marked.length > 0 && <p className="truncate" title={marked.map((c) => c.code).join(", ")}>{marked.map((c) => c.code).join(", ")}</p>}
           <button type="button" onClick={() => setTopicsOpen((v) => !v)} aria-expanded={topicsOpen} data-testid="rma-topics-toggle" className={`${btnLink} min-h-[28px] text-left`}>{topicsOpen ? "Hide list" : "Edit list"} ({rma.focus.length} marked)</button>
-        </Tile>
+        </StatTile>
         <ClassificationBar rma={rma} />
       </div>
 

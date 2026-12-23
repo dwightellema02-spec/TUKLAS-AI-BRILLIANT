@@ -45,6 +45,7 @@ await q({ type: "ORDERING", prompt: "Order from least to greatest", questionData
 {
   const page = await teacher.newPage(); watch(page);
   await page.goto(base + "/teacher/assessments");
+  await page.getByRole("tab", { name: /Builder & Bank/ }).click();
   await page.getByTestId("new-assessment").click();
   check(await page.getByTestId("create-assessment").isDisabled(), "create is disabled until there is a title and a question");
   await page.getByTestId("asm-title").fill("Quiz " + run);
@@ -156,6 +157,7 @@ check(reg.ok(), "student registered");
 {
   const page = await teacher.newPage(); watch(page);
   await page.goto(base + "/teacher/assessments");
+  await page.getByRole("tab", { name: /Builder & Bank/ }).click();
   await page.getByTestId("teacher-assessment").first().waitFor();
   await page.getByTestId("teacher-assessment").filter({ hasText: "Quiz " + run }).getByTestId("view-results").click();
   await page.getByTestId("results-summary").waitFor();

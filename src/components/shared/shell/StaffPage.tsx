@@ -34,7 +34,7 @@ export function StaffHead({ crumbs, onNavigate, title, beside, text, chips, acti
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <h1 className="text-[22px] sm:text-[26px] font-bold text-tuklas-topbar leading-tight">{title}</h1>
+            <h1 className="text-[22px] sm:text-[23px] min-[90rem]:text-[26px] font-bold text-tuklas-topbar leading-tight">{title}</h1>
             {beside}
           </div>
           {text && <p className="mt-1.5 text-[15px] text-slate-600 leading-relaxed max-w-3xl">{text}</p>}

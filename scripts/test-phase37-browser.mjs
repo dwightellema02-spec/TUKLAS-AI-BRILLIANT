@@ -109,6 +109,7 @@ check(withSkillShown === 0, "...and hides questions that have a skill");
 
 // assessment picker
 await page.goto(base + "/teacher/assessments");
+await page.getByRole("tab", { name: /Builder & Bank/ }).click();
 await page.getByTestId("new-assessment").click();
 await page.getByTestId("question-picker").waitFor();
 check((await page.getByTestId("picker-no-skill").count()) >= 1, "the assessment question picker marks questions that have no skill");
