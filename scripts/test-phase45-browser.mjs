@@ -32,7 +32,9 @@ const errs = [];
 try {
   const admin = (await j("POST", "/api/auth/login", null, { email: ADMIN_EMAIL, password: ADMIN_PASSWORD })).token;
   await j("POST", "/api/admin/users", admin, { name: "Teacher Reyes", email: `t45.${run}@example.edu`, password: "Sturdy-Pass1", role: "TEACHER" });
-  const T = (await j("POST", "/api/auth/login", null, { email: `t45.${run}@example.edu`, password: "Sturdy-Pass1" })).token;
+  const signIn = await j("POST", "/api/auth/login", null, { email: `t45.${run}@example.edu`, password: "Sturdy-Pass1" });
+  const T = signIn.token;
+  await j("POST", `/api/admin/users/${signIn.user.id}/subject-authorization`, admin, { subjectCode: "MATH" }); // Phase 51: authoring needs a verified Mathematics assignment
   const S = (await j("POST", "/api/auth/register", null, { name: "Pupil", email: `s45.${run}@example.edu`, password: "Sturdy-Pass1" })).token;
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
   await ctx.addCookies([{ name: "tuklas_session", value: T, url: base }]);

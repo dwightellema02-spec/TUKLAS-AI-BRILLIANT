@@ -99,8 +99,10 @@ await tp.getByPlaceholder(/Enter instructional text/).first().fill("To add fract
 await tp.getByTitle("Expand").first().click(); await tp.waitForTimeout(600);
 await titles.first().fill("Quick check");
 await tp.getByPlaceholder("Enter the prompt here").fill("What is $\\frac{1}{4} + \\frac{2}{4}$?");
-await tp.getByPlaceholder("e.g. 12, 15, 18").fill("$\\frac{3}{4}$, $\\frac{3}{8}$, $\\frac{2}{4}$");
-await tp.getByPlaceholder("e.g. 15").fill("$\\frac{3}{4}$");
+// one box for each choice, and a round button for the correct one
+await tp.getByRole("button", { name: "Add Choice" }).click();
+for (const [letter, text] of [["A", "$\\frac{3}{4}$"], ["B", "$\\frac{3}{8}$"], ["C", "$\\frac{2}{4}$"]]) await tp.getByLabel(`Choice ${letter}`, { exact: true }).fill(text);
+await tp.getByLabel("Choice A is correct").check();
 await tp.getByRole("button", { name: "Save Draft" }).click(); await tp.waitForTimeout(1500);
 await shot(tp, "studio-filled");
 const final = await j("POST", `/api/lessons/${lessonId}/status`, T, { targetStatus: "PUBLISHED" });

@@ -2,7 +2,7 @@ import React, { ReactNode, useEffect, useRef } from "react";
 import { X } from "lucide-react";
 
 /** A window over the page. Escape, the X and the dimmed background close it; the page behind does not scroll while it is open. */
-export function Dialog({ title, text, onClose, children, footer, wide = false, testId }: { title: ReactNode; text?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; testId?: string }) {
+export function Dialog({ title, text, onClose, children, footer, wide = false, testId, closeLabel = "Close" }: { title: ReactNode; text?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; testId?: string; closeLabel?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -34,7 +34,7 @@ export function Dialog({ title, text, onClose, children, footer, wide = false, t
             <h2 id="dialog-title" className="text-lg font-bold text-tuklas-topbar leading-snug">{title}</h2>
             {text && <p className="mt-1 text-sm text-slate-600 leading-relaxed">{text}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="shrink-0 -mr-1.5 -mt-1 w-9 h-9 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X className="w-5 h-5" /></button>
+          <button type="button" onClick={onClose} aria-label={closeLabel} className="shrink-0 -mr-1.5 -mt-1 w-9 h-9 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"><X className="w-5 h-5" /></button>
         </div>
         <div className="px-5 sm:px-6 pb-5 overflow-y-auto min-h-0">{children}</div>
         {footer && <div className="px-5 sm:px-6 py-4 border-t border-[#E8EEFB] flex flex-wrap justify-end gap-2.5">{footer}</div>}

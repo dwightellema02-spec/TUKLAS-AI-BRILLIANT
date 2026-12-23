@@ -26,6 +26,14 @@ async function login(context, email) {
   if (!r.ok()) throw new Error("login failed " + email);
 }
 
+// Phase 51: a teacher changes lessons only after an administrator verified them for Mathematics
+const actx = await browser.newContext();
+await login(actx, "admin@tuklas.ai");
+const people = (await (await actx.request.get(base + "/api/admin/users")).json()).data;
+const demoTeacher = (Array.isArray(people) ? people : people.users).find((u) => u.email === "teacher@tuklas.ai");
+await actx.request.post(`${base}/api/admin/users/${demoTeacher.id}/subject-authorization`, { data: { subjectCode: "MATH" } });
+await actx.close();
+
 // --- Teacher
 const tctx = await browser.newContext();
 await login(tctx, "teacher@tuklas.ai");

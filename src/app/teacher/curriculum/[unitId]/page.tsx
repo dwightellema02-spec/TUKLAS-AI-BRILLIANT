@@ -1,25 +1,16 @@
 import React, { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth/auth-context";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { ArrowDown, ArrowUp, BookOpen, GitBranch, Plus } from "lucide-react";
+import { StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
 import { UnitStructureCard } from "@/components/teacher/UnitStructureCard";
-import {
-  ArrowLeft,
-  ArrowUp,
-  ArrowDown,
-  Layers,
-  BookOpen,
-  CheckCircle2,
-  Lock,
-  Edit,
-  Save,
-  AlertCircle,
-  Sparkles,
-  GitBranch,
-  RefreshCw,
-  Plus,
-} from "lucide-react";
+import { PageState } from "@/components/ui/PageState";
+import { Panel } from "@/components/ui/Panel";
+import { StatusPill } from "@/components/ui/StatusPill";
+import { btnLink, btnOutline, btnPrimary, fieldLabel, noteError, noteOk, selectField } from "@/components/ui/styles";
+import { groupSkillsByUnit } from "@/lib/curriculum/skill-label";
+
+const moveButton = "w-9 h-9 flex items-center justify-center rounded-lg border border-[#C9D3EA] bg-white text-slate-600 hover:border-tuklas-primary hover:text-tuklas-primary disabled:opacity-40 disabled:hover:border-[#C9D3EA] disabled:hover:text-slate-600";
+/** The skills needed before a skill. The demo data lists ids, the database lists the links. */
+const neededBefore = (skill: any): string[] => skill.prerequisiteIds || skill.prerequisites?.map((p: any) => p.prerequisiteSkillId) || [];
 
 export interface TeacherUnitCurriculumPageProps {
   unitId: string;
@@ -30,11 +21,11 @@ export default function TeacherUnitCurriculumPage({
   unitId,
   onNavigate,
 }: TeacherUnitCurriculumPageProps) {
-  const { user } = useAuth();
   const [curriculum, setCurriculum] = useState<any[]>([]);
   const [skills, setSkills] = useState<any[]>([]);
   const [lessons, setLessons] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [orderChanged, setOrderChanged] = useState(false);
   const [savingReorder, setSavingReorder] = useState(false);
   const [selectedSkillForPrereq, setSelectedSkillForPrereq] = useState<any | null>(null);
   const [selectedPrereqIds, setSelectedPrereqIds] = useState<string[]>([]);
@@ -59,14 +50,13 @@ export default function TeacherUnitCurriculumPage({
         setCurriculum(cJson.data || []);
 
         // Find current unit
-        const foundUnit = (cJson.data?.[0]?.grades?.[0]?.terms ?? []).flatMap((t: any) => t.units ?? []).find(
-          (u: any) => u.id === unitId
-        ) || (cJson.data?.[0]?.grades?.[0]?.terms ?? []).flatMap((t: any) => t.units ?? [])[0];
+        const foundUnit = (cJson.data?.[0]?.grades?.[0]?.terms ?? []).flatMap((t: any) => t.units ?? []).find((u: any) => u.id === unitId);
 
         if (foundUnit && foundUnit.lessons) {
           // Sort by sequenceOrder
           const sorted = [...foundUnit.lessons].sort((a, b) => a.sequenceOrder - b.sequenceOrder);
           setLessons(sorted);
+          setOrderChanged(false);
         }
       }
 
@@ -103,6 +93,7 @@ export default function TeacherUnitCurriculumPage({
     // Update sequence orders
     const updated = reordered.map((l, i) => ({ ...l, sequenceOrder: i + 1 }));
     setLessons(updated);
+    setOrderChanged(true);
   };
 
   const handleSaveLessonOrder = async () => {
@@ -117,14 +108,15 @@ export default function TeacherUnitCurriculumPage({
       });
       const data = await res.json();
       if (!res.ok) {
-        setNotification({ type: "error", message: data.error || "Failed to reorder lessons" });
+        setNotification({ type: "error", message: data.error || "The order could not be saved." });
       } else {
-        setNotification({ type: "success", message: "Lesson sequence saved successfully!" });
+        setOrderChanged(false);
+        setNotification({ type: "success", message: "The new order of lessons is saved." });
       }
     } catch (e: unknown) {
       setNotification({
         type: "error",
-        message: e instanceof Error ? e.message : "Error saving sequence",
+        message: e instanceof Error ? e.message : "The order could not be saved.",
       });
     } finally {
       setSavingReorder(false);
@@ -134,7 +126,7 @@ export default function TeacherUnitCurriculumPage({
   // Skill prerequisite selection
   const handleSelectSkillForPrereq = (skill: any) => {
     setSelectedSkillForPrereq(skill);
-    setSelectedPrereqIds(skill.prerequisiteIds || skill.prerequisites?.map((p: any) => p.prerequisiteSkillId) || []);
+    setSelectedPrereqIds(neededBefore(skill));
     setNotification(null);
   };
 
@@ -162,316 +154,110 @@ export default function TeacherUnitCurriculumPage({
       if (!res.ok) {
         setNotification({
           type: "error",
-          message: data.error || "Failed to save prerequisites (Cycle or validation error).",
+          message: data.error || "The skills could not be saved.",
         });
       } else {
         setNotification({
           type: "success",
-          message: `Prerequisites for "${selectedSkillForPrereq.title}" updated successfully!`,
+          message: `The skills needed before "${selectedSkillForPrereq.title}" are saved.`,
         });
         loadData();
       }
     } catch (e: unknown) {
       setNotification({
         type: "error",
-        message: e instanceof Error ? e.message : "Prerequisite save failed",
+        message: e instanceof Error ? e.message : "The skills could not be saved.",
       });
     } finally {
       setPrereqSaving(false);
     }
   };
 
-  const currentUnit =
-    (curriculum?.[0]?.grades?.[0]?.terms ?? []).flatMap((t: any) => t.units ?? []).find((u: any) => u.id === unitId) ||
-    (curriculum?.[0]?.grades?.[0]?.terms ?? []).flatMap((t: any) => t.units ?? [])[0];
+  const terms: any[] = curriculum?.[0]?.grades?.[0]?.terms ?? [];
+  const currentTerm = terms.find((t: any) => (t.units ?? []).some((u: any) => u.id === unitId));
+  const currentUnit = currentTerm?.units.find((u: any) => u.id === unitId);
+
+  if (loading && !currentUnit) return <PageState loading title="Opening the unit…" />;
+  if (!currentUnit) return <PageState icon={<BookOpen />} title="Unit not found" text="It may have been removed." action={<button type="button" onClick={() => handleNav("/teacher/curriculum")} className={btnPrimary}>Go to the Curriculum</button>} />;
 
   return (
-    <div className="py-8 sm:py-12 bg-slate-50 min-h-[calc(100vh-140px)]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        {/* Navigation Breadcrumb */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div>
-            <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-              <button
-                onClick={() => handleNav("/teacher/curriculum")}
-                className="hover:text-blue-600 transition-colors flex items-center gap-1"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Curriculum Hierarchy</span>
-              </button>
-              <span>/</span>
-              <span className="text-slate-900 font-medium">Unit Learning Path</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              Learning Path & Prerequisite Manager
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Unit: {currentUnit?.title || "Numbers and Algebraic Expressions"} (Term 1)
-            </p>
-          </div>
+    <StaffPage className="space-y-4 xl:space-y-5">
+      <StaffHead
+        crumbs={[{ label: "Dashboard", path: "/teacher" }, { label: "Lessons", path: "/teacher/lessons" }, { label: "Curriculum", path: "/teacher/curriculum" }, { label: `${currentTerm.name} · Unit ${currentUnit.sequenceOrder}` }]}
+        onNavigate={handleNav}
+        title={currentUnit.title}
+        text={currentUnit.description}
+        actions={
+          <>
+            <button type="button" onClick={() => handleNav("/teacher/lessons")} className={btnOutline}>All Lessons</button>
+            <button type="button" onClick={() => handleNav("/teacher/lessons/new")} className={btnPrimary}><Plus className="w-4 h-4" />New Lesson</button>
+          </>
+        }
+      />
+      {notification && <p role={notification.type === "success" ? "status" : "alert"} className={notification.type === "success" ? noteOk : noteError}>{notification.message}</p>}
 
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleNav("/teacher/lessons")}
-            >
-              Lessons List
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => handleNav("/teacher/lessons/new")}
-              className="gap-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Lesson</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* Notifications */}
-        {notification && (
-          <div
-            className={`mb-6 p-4 rounded-xl border text-xs flex items-center justify-between font-medium ${
-              notification.type === "success"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-red-50 border-red-200 text-red-700"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {notification.type === "success" ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              ) : (
-                <AlertCircle className="w-4 h-4 text-red-600" />
-              )}
-              <span>{notification.message}</span>
-            </div>
-            <button
-              onClick={() => setNotification(null)}
-              className="text-slate-400 hover:text-slate-700 font-bold ml-4"
-            >
-              ×
-            </button>
-          </div>
-        )}
-
-        {/* Main Grid: Left = Lesson Order, Right = Prerequisite DAG Manager */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column (7 cols): Lesson Order & Publishing State */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-blue-600" />
-                    <span>Lesson Sequence & Progression Order</span>
-                  </h2>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Defines the exact linear order students encounter in their learning path.
-                  </p>
-                </div>
-
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={savingReorder}
-                  onClick={handleSaveLessonOrder}
-                  className="gap-1.5"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{savingReorder ? "Saving..." : "Save Order"}</span>
-                </Button>
-              </div>
-
-              {loading ? (
-                <p className="text-xs text-slate-400 py-6 text-center">Loading lessons...</p>
-              ) : lessons.length === 0 ? (
-                <p className="text-xs text-slate-400 py-6 text-center">No lessons in this unit.</p>
-              ) : (
-                <div className="space-y-3">
-                  {lessons.map((lesson, idx) => {
-                    const isPublished = lesson.status === "PUBLISHED";
-                    return (
-                      <div
-                        key={lesson.id}
-                        className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 flex items-center justify-between gap-3 text-xs"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="w-6 h-6 rounded-md bg-blue-100 text-blue-800 font-bold flex items-center justify-center text-xs shrink-0">
-                            {idx + 1}
-                          </span>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-900 text-sm">{lesson.title}</span>
-                              <Badge
-                                variant={isPublished ? "success" : "secondary"}
-                                className="text-[10px]"
-                              >
-                                {lesson.status}
-                              </Badge>
-                            </div>
-                            <p className="text-slate-500 text-[11px] mt-0.5 line-clamp-1">
-                              {lesson.description || "Interactive lesson"}
-                            </p>
-                            <span className="text-[10px] text-slate-400 mt-1 block">
-                              ⏱ {lesson.estimatedMinutes} mins • {lesson.skillIds?.length || 0} Skills assigned
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Reorder and Edit Actions */}
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => handleMoveLesson(idx, "up")}
-                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-white"
-                            title="Move Up"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5 text-slate-600" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === lessons.length - 1}
-                            onClick={() => handleMoveLesson(idx, "down")}
-                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-white"
-                            title="Move Down"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5 text-slate-600" />
-                          </button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleNav(`/teacher/lessons/${lesson.id}/edit`)}
-                            className="text-xs p-1.5 text-blue-600"
-                            title="Edit in Studio"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right Column (5 cols): Skill Prerequisites Manager (DAG) */}
-          <div className="lg:col-span-5 space-y-6">
-            {currentUnit && <UnitStructureCard unit={currentUnit} onChanged={loadData} />}
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
-                    <GitBranch className="w-4 h-4 text-emerald-600" />
-                    <span>Prerequisite System (DAG)</span>
-                  </h2>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Assign prerequisite dependencies with cycle detection validation.
-                  </p>
-                </div>
-              </div>
-
-              {/* Skills Selector List */}
-              <div className="space-y-2 mb-6">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                  1. Select Target Skill to Edit Prerequisites:
-                </span>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                  {skills.map((skill) => {
-                    const isSelected = selectedSkillForPrereq?.id === skill.id;
-                    const prereqCount = skill.prerequisiteIds?.length || 0;
-                    return (
-                      <div
-                        key={skill.id}
-                        onClick={() => handleSelectSkillForPrereq(skill)}
-                        className={`p-2.5 rounded-xl border text-xs cursor-pointer flex items-center justify-between transition-colors ${
-                          isSelected
-                            ? "bg-emerald-50/80 border-emerald-500 font-bold text-emerald-950 shadow-2xs"
-                            : "bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700"
-                        }`}
-                      >
-                        <span className="truncate pr-2">{skill.title}</span>
-                        <span className="text-[10px] text-slate-400 shrink-0">
-                          {prereqCount} Prereq{prereqCount === 1 ? "" : "s"}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Prerequisite Checklist for Selected Skill */}
-              {selectedSkillForPrereq ? (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                        Configuring Prerequisites For:
-                      </span>
-                      <h3 className="font-bold text-slate-900 text-xs mt-0.5">
-                        {selectedSkillForPrereq.title}
-                      </h3>
+      <div className="grid grid-cols-1 gap-4 xl:gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start">
+        <Panel icon={<BookOpen />} title="Order of Lessons" action={<button type="button" disabled={savingReorder || !orderChanged} onClick={handleSaveLessonOrder} className={btnPrimary}>{savingReorder ? "Saving…" : "Save Order"}</button>}>
+          <p className="text-sm text-slate-600">Learners take the lessons in this order. Use the arrows to move a lesson, then save.</p>
+          {lessons.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-600">No lessons in this unit yet.</p>
+          ) : (
+            <ol className="mt-2 divide-y divide-[#E8EEFB]">
+              {lessons.map((lesson, idx) => (
+                <li key={lesson.id} className="flex items-start sm:items-center gap-3 py-3 last:pb-0">
+                  <span aria-hidden="true" className="w-8 h-8 rounded-full bg-[#E7EEFD] text-tuklas-primary text-sm font-bold flex items-center justify-center shrink-0">{idx + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[15px] font-semibold text-tuklas-topbar leading-snug">{lesson.title}</h3>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+                      <StatusPill status={lesson.status} />
+                      <span>{lesson.estimatedMinutes} min</span>
+                      <button type="button" onClick={() => handleNav(`/teacher/lessons/${lesson.id}/edit`)} aria-label={`Edit ${lesson.title}`} className={btnLink}>Edit</button>
                     </div>
-                    <Badge variant="outline" className="text-[10px]">
-                      Diff {selectedSkillForPrereq.difficulty?.toFixed(1)}
-                    </Badge>
                   </div>
+                  <span className="flex gap-1.5 shrink-0">
+                    <button type="button" aria-label={`Move ${lesson.title} up`} title="Move up" disabled={idx === 0} onClick={() => handleMoveLesson(idx, "up")} className={moveButton}><ArrowUp className="w-4 h-4" /></button>
+                    <button type="button" aria-label={`Move ${lesson.title} down`} title="Move down" disabled={idx === lessons.length - 1} onClick={() => handleMoveLesson(idx, "down")} className={moveButton}><ArrowDown className="w-4 h-4" /></button>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Panel>
 
-                  <p className="text-[11px] text-slate-500">
-                    Check the skills that a student must complete before unlocking this skill:
-                  </p>
+        <div className="space-y-4 xl:space-y-5 min-w-0">
+          <UnitStructureCard unit={currentUnit} onChanged={loadData} />
 
-                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                    {skills
-                      .filter((s) => s.id !== selectedSkillForPrereq.id)
-                      .map((candidate) => {
-                        const isChecked = selectedPrereqIds.includes(candidate.id);
-                        return (
-                          <label
-                            key={candidate.id}
-                            className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
-                              isChecked
-                                ? "bg-white border-blue-400 text-blue-900 font-semibold shadow-2xs"
-                                : "bg-white/60 border-slate-200 text-slate-600 hover:bg-white"
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => handleTogglePrereq(candidate.id)}
-                              className="rounded text-blue-600 focus:ring-blue-500"
-                            />
-                            <span className="truncate">{candidate.title}</span>
-                          </label>
-                        );
-                      })}
-                  </div>
-
-                  <div className="pt-2 flex justify-end">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={prereqSaving}
-                      onClick={handleSavePrerequisites}
-                      className="gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700"
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>{prereqSaving ? "Validating & Saving..." : "Save Prerequisites"}</span>
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-6 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400">
-                  Select a skill above to view or modify its required prerequisites.
-                </div>
-              )}
+          <Panel icon={<GitBranch />} title="Skills Needed First">
+            <p className="text-sm text-slate-600">Choose a skill, then tick the skills that come before it. When a learner struggles with the skill, Tuklas suggests reviewing those first.</p>
+            <div className="mt-3.5">
+              <label htmlFor="prereq-skill" className={fieldLabel}>Skill</label>
+              <select id="prereq-skill" value={selectedSkillForPrereq?.id ?? ""} onChange={(e) => { const skill = skills.find((s) => s.id === e.target.value); if (skill) handleSelectSkillForPrereq(skill); else setSelectedSkillForPrereq(null); }} className={selectField}>
+                <option value="">Choose a skill…</option>
+                {groupSkillsByUnit(skills).map((g) => <optgroup key={g.key} label={g.label}>{g.skills.map((s: any) => <option key={s.id} value={s.id}>{s.title} ({neededBefore(s).length} needed first)</option>)}</optgroup>)}
+              </select>
             </div>
-          </div>
+            {selectedSkillForPrereq && (
+              <fieldset className="mt-4">
+                <legend className={fieldLabel}>Needed before "{selectedSkillForPrereq.title}"</legend>
+                <div className="max-h-72 overflow-y-auto rounded-xl border border-[#D9E2F5] divide-y divide-[#E8EEFB]">
+                  {groupSkillsByUnit(skills.filter((s) => s.id !== selectedSkillForPrereq.id)).map((g) => (
+                    <div key={g.key}>
+                      <p className="px-3.5 pt-2.5 pb-1 text-[13px] font-semibold text-slate-600">{g.label}</p>
+                      {g.skills.map((candidate: any) => (
+                        <label key={candidate.id} className={`flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-800 ${selectedPrereqIds.includes(candidate.id) ? "bg-[#F1F5FE] font-semibold" : ""}`}>
+                          <input type="checkbox" checked={selectedPrereqIds.includes(candidate.id)} onChange={() => handleTogglePrereq(candidate.id)} className="w-[18px] h-[18px] shrink-0 accent-tuklas-primary" />
+                          <span className="min-w-0">{candidate.title}</span>
+                        </label>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <button type="button" disabled={prereqSaving} onClick={handleSavePrerequisites} className={`${btnPrimary} mt-3.5`}>{prereqSaving ? "Saving…" : "Save Skills Needed First"}</button>
+              </fieldset>
+            )}
+          </Panel>
         </div>
       </div>
-    </div>
+    </StaffPage>
   );
 }

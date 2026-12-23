@@ -23,6 +23,7 @@ import TeacherNewLessonPage from "@/app/teacher/lessons/new/page";
 import TeacherLessonEditorPage from "@/app/teacher/lessons/[id]/edit/page";
 import TeacherQuestionBankPage from "@/app/teacher/question-bank/page";
 import TeacherQuestionEditorPage from "@/app/teacher/questions/[id]/edit/page";
+import TeacherLessonPreviewPage from "@/app/teacher/lessons/[id]/preview/page";
 import TeacherQuestionPreviewPage from "@/app/teacher/questions/[id]/preview/page";
 import TeacherPracticeSetsPage from "@/app/teacher/practice-sets/page";
 import TeacherAISettingsPage from "@/app/teacher/ai-settings/page";
@@ -150,6 +151,12 @@ export default function App() {
     const teacherUnitMatch = normalized.match(/^\/teacher\/curriculum\/([^\/]+)$/);
     if (teacherUnitMatch) {
       return <TeacherUnitCurriculumPage unitId={teacherUnitMatch[1]} onNavigate={navigate} />;
+    }
+
+    // Dynamic Route: /teacher/lessons/:id/preview
+    const teacherLessonPreviewMatch = normalized.match(/^\/teacher\/lessons\/([^\/]+)\/preview$/);
+    if (teacherLessonPreviewMatch) {
+      return <TeacherLessonPreviewPage lessonId={teacherLessonPreviewMatch[1]} onNavigate={navigate} />;
     }
 
     // Dynamic Route: /teacher/lessons/:id/edit

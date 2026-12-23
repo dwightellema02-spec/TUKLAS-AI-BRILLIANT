@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Eye, EyeOff, CheckCircle2, ListChecks } from "lucide-react";
 import { MathText } from "@/components/ui/MathText";
 import { Button } from "@/components/ui/Button";
+import { readExample, stepText } from "@/lib/lesson/example";
 import { SectionHeading } from "../SectionHeading";
 
 export interface ExampleBlockProps {
@@ -13,37 +14,8 @@ export interface ExampleBlockProps {
 export function ExampleBlock({ title, content, metadata }: ExampleBlockProps) {
   const [showAnswer, setShowAnswer] = useState(false);
 
-  let parsed: { problem?: string; steps?: string[]; answer?: string } = {};
-  if (metadata) {
-    try {
-      parsed = JSON.parse(metadata);
-    } catch {}
-  }
-
-  // Parse if structured metadata is missing but content contains "Problem:", "Solution:" or "Answer:"
-  let problem = parsed.problem || "";
-  let steps: string[] = parsed.steps || [];
-  let answer = parsed.answer || "";
-
-  if (!problem && content) {
-    const problemMatch = content.match(/Problem:\s*([\s\S]*?)(?=Steps:|Solution:|Answer:|$)/i);
-    const stepsMatch = content.match(/(?:Steps|Solution):\s*([\s\S]*?)(?=Answer:|$)/i);
-    const answerMatch = content.match(/Answer:\s*([\s\S]*?)$/i);
-
-    if (problemMatch || answerMatch) {
-      problem = problemMatch ? problemMatch[1].trim() : "";
-      if (stepsMatch) {
-        steps = stepsMatch[1]
-          .split("\n")
-          .map((s) => s.trim())
-          .filter(Boolean);
-      }
-      answer = answerMatch ? answerMatch[1].trim() : "";
-    } else {
-      // Fallback: entire content is problem statement
-      problem = content;
-    }
-  }
+  const { problem, steps: allSteps, answer } = readExample(content, metadata);
+  const steps = allSteps.map(stepText).filter((s) => s.trim());
 
   return (
     <div className="space-y-4">
@@ -64,7 +36,7 @@ export function ExampleBlock({ title, content, metadata }: ExampleBlockProps) {
               <li key={idx} className="flex items-start gap-3 text-[15px] sm:text-base">
                 <span aria-hidden="true" className="w-7 h-7 rounded-full bg-[#E1EBFE] text-tuklas-primary font-bold text-sm flex items-center justify-center shrink-0">{idx + 1}</span>
                 <div className="flex-1 min-w-0 pt-0.5">
-                  <MathText content={step.replace(/^(?:Step\s*\d+:|•|\*|-)\s*/i, "")} />
+                  <MathText content={step} />
                 </div>
               </li>
             ))}

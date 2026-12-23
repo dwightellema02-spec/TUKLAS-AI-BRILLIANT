@@ -1,21 +1,47 @@
 import React, { useState, useEffect } from "react";
-import { Button } from "@/components/ui/Button";
-import {
-  Youtube,
-  Search,
-  Link,
-  CheckCircle2,
-  AlertCircle,
-  X,
-  ExternalLink,
-  Sparkles,
-  Clock,
-  ShieldCheck,
-  RefreshCw,
-} from "lucide-react";
+import { ExternalLink, PlayCircle, Search } from "lucide-react";
+import { Dialog } from "@/components/ui/Dialog";
+import { TabPanel, Tabs } from "@/components/ui/Tabs";
+import { btnLink, btnOutline, btnPrimary, field, fieldLabel, noteError, noteWarn, selectField, textarea } from "@/components/ui/styles";
 import { parseYouTubeUrl } from "@/lib/youtube/youtube-parser";
 import { YOUTUBE_CONFIG, MATHISIPAN_CURATED_VIDEOS } from "@/config/youtube";
 import type { YouTubeSearchResult, YouTubeValidationResult } from "@/lib/youtube/youtube-types";
+
+const TOPICS = ["Integers", "Adding Integers", "Subtracting Integers", "Comparing Integers", "Absolute Value"];
+
+/** The picture of a video. When it cannot be loaded, the play sign behind it stays. */
+function Thumbnail({ url }: { url: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-[#E7EEFD] text-tuklas-primary">
+      <PlayCircle aria-hidden="true" className="w-9 h-9" />
+      {url && !failed && <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} className="absolute inset-0 w-full h-full object-cover" />}
+    </span>
+  );
+}
+
+/** The chosen video, to play before it is added. */
+function VideoCheck({ video }: { video: { videoId: string; title: string; url: string; channelName: string } }) {
+  return (
+    <div data-testid="video-check">
+      <div className="aspect-video w-full overflow-hidden rounded-xl bg-slate-900">
+        <iframe
+          src={`${YOUTUBE_CONFIG.mathisipan.embedBaseUrl}/${video.videoId}?rel=0`}
+          title={video.title || "YouTube video"}
+          loading="lazy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          className="w-full h-full border-0"
+        />
+      </div>
+      {video.title && <p className="mt-2.5 text-[15px] font-semibold text-tuklas-topbar leading-snug">{video.title}</p>}
+      <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-4">
+        <p className="text-sm text-slate-600">{video.channelName}</p>
+        <a href={video.url} target="_blank" rel="noopener noreferrer" className={btnLink}>Open on YouTube<ExternalLink className="w-4 h-4" /></a>
+      </div>
+    </div>
+  );
+}
 
 export interface YouTubeResourceModalProps {
   isOpen: boolean;
@@ -108,7 +134,7 @@ export function YouTubeResourceModal({
         setSearchResults(fallback);
       }
     } catch {
-      setSearchMessage("YouTube search is temporarily unavailable. You can paste a valid YouTube URL manually.");
+      setSearchMessage("The video search is not available right now. You can paste a YouTube link instead.");
     } finally {
       setIsSearching(false);
     }
@@ -120,13 +146,13 @@ export function YouTubeResourceModal({
     if (result.isValid && result.videoId) {
       setSelectedVideo({
         videoId: result.videoId,
-        title: result.title || `Mathisipan / YouTube Video (${result.videoId})`,
+        title: result.title || "",
         url: result.canonicalUrl || manualUrl,
-        channelName: result.channelName || "Mathisipan",
+        channelName: "", // the link does not say whose video it is, so the teacher writes it
         thumbnailUrl: result.thumbnailUrl || "",
-        notes: "Attached via manual YouTube URL",
+        notes: "",
       });
-    }
+    } else setSelectedVideo(null);
   };
 
   const handleSelectSearchResult = (item: YouTubeSearchResult) => {
@@ -145,336 +171,116 @@ export function YouTubeResourceModal({
 
     onAddResource({
       type: "YOUTUBE",
-      title: selectedVideo.title,
+      title: selectedVideo.title.trim() || "YouTube video",
       url: selectedVideo.url,
       youtubeId: selectedVideo.videoId,
-      channelName: selectedVideo.channelName,
+      channelName: selectedVideo.channelName.trim() || "YouTube",
       thumbnailUrl: selectedVideo.thumbnailUrl,
       description: selectedVideo.notes,
       notes: selectedVideo.notes,
       metadata: JSON.stringify({
         provider: "YOUTUBE",
-        channelName: selectedVideo.channelName,
+        channelName: selectedVideo.channelName.trim() || "YouTube",
         thumbnailUrl: selectedVideo.thumbnailUrl,
         attachedAt: new Date().toISOString(),
       }),
     });
 
-    // Reset and close
+    handleClose();
+  };
+
+  const handleClose = () => {
     setSelectedVideo(null);
     setManualUrl("");
     setManualValidation(null);
     onClose();
   };
+  // a video chosen in one tab is not added from the other one
+  const switchTab = (tab: "search" | "url") => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
+    setSelectedVideo(null);
+    setManualValidation(null);
+  };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in"
+    <Dialog
+      title="Add a YouTube Video"
+      text="Play the video first to make sure it fits the lesson."
+      wide
+      onClose={handleClose}
+      footer={
+        <>
+          <button type="button" onClick={handleClose} className={btnOutline}>Cancel</button>
+          <button type="button" onClick={handleConfirmAttach} disabled={!selectedVideo} className={btnPrimary}>Add Video</button>
+        </>
+      }
     >
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-slate-100 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center shrink-0 shadow-2xs">
-              <Youtube className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                Attach Mathisipan / YouTube Video
-              </h2>
-              <p className="text-xs text-slate-500">
-                Official YouTube video embedding aligned with MATATAG curriculum
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-            aria-label="Close dialog"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+      <Tabs idBase="video" label="How to find the video" value={activeTab} onChange={switchTab} items={[{ id: "search", label: "Search Mathisipan" }, { id: "url", label: "Paste a Link" }]} />
+      <TabPanel idBase="video" value={activeTab} className="pt-4 space-y-4">
+        {searchMessage && <p className={noteWarn}>{searchMessage}</p>}
 
-        {/* Tab Switcher */}
-        <div className="flex items-center gap-1 px-5 pt-3 border-b border-slate-100 shrink-0 bg-slate-50/50">
-          <button
-            type="button"
-            onClick={() => setActiveTab("search")}
-            className={`flex items-center gap-1.5 px-4 py-2.5 border-b-2 text-xs font-semibold transition-colors ${
-              activeTab === "search"
-                ? "border-red-600 text-red-600 bg-white rounded-t-xl"
-                : "border-transparent text-slate-500 hover:text-slate-900"
-            }`}
-          >
-            <Search className="w-3.5 h-3.5" />
-            <span>Search Mathisipan Videos</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("url")}
-            className={`flex items-center gap-1.5 px-4 py-2.5 border-b-2 text-xs font-semibold transition-colors ${
-              activeTab === "url"
-                ? "border-red-600 text-red-600 bg-white rounded-t-xl"
-                : "border-transparent text-slate-500 hover:text-slate-900"
-            }`}
-          >
-            <Link className="w-3.5 h-3.5" />
-            <span>Paste YouTube URL (Manual Fallback)</span>
-          </button>
-        </div>
-
-        {/* Scrollable Content Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5">
-          {searchMessage && (
-            <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-              <span>{searchMessage}</span>
+        {activeTab === "search" ? (
+          <>
+            <form onSubmit={(e) => { e.preventDefault(); handleSearch(searchQuery); }} className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_130px_auto] gap-2.5">
+              <span className="relative max-sm:col-span-2">
+                <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-slate-500" />
+                <input type="search" aria-label="Search videos" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="e.g. Integers" className={`${field} pl-10!`} />
+              </span>
+              <select aria-label="Grade" value={selectedGrade} onChange={(e) => setSelectedGrade(Number(e.target.value))} className={selectField}>
+                {[7, 8, 9, 10].map((g) => <option key={g} value={g}>Grade {g}</option>)}
+              </select>
+              <button type="submit" disabled={isSearching} className={btnPrimary}>{isSearching ? "Searching…" : "Search"}</button>
+            </form>
+            <div className="flex flex-wrap items-center gap-2">
+              {TOPICS.map((topic) => (
+                <button key={topic} type="button" onClick={() => { setSearchQuery(topic); handleSearch(topic); }} className="min-h-[34px] px-3 rounded-full border border-[#C9D3EA] bg-white text-sm font-medium text-tuklas-topbar hover:border-tuklas-primary hover:text-tuklas-primary">{topic}</button>
+              ))}
             </div>
-          )}
-
-          {activeTab === "search" ? (
-            /* TAB 1: SEARCH MATHISIPAN VIDEOS */
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row gap-2">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Search Mathisipan topics (e.g. Integers, Order of Operations, Absolute Value)..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleSearch(searchQuery)}
-                    className="w-full pl-10 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-red-500"
-                  />
+            {searchResults.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-[#C9D3EA] bg-[#F8FAFF] px-4 py-8 text-center text-sm text-slate-600">{isSearching ? "Searching…" : "No videos found. Try other words, or paste a YouTube link."}</p>
+            ) : (
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {searchResults.map((item) => {
+                  const chosen = selectedVideo?.videoId === item.videoId;
+                  if (chosen) return <li key={item.videoId} className="sm:col-span-2 rounded-xl border-2 border-tuklas-primary bg-[#F7FAFF] p-3"><VideoCheck video={selectedVideo!} /></li>;
+                  return (
+                    <li key={item.videoId}>
+                      <button type="button" onClick={() => handleSelectSearchResult(item)} className="block w-full h-full rounded-xl border border-[#D9E2F5] bg-white p-3 text-left hover:border-tuklas-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tuklas-primary">
+                        <Thumbnail url={item.thumbnailUrl} />
+                        <span className="mt-2.5 block text-sm font-semibold text-tuklas-topbar leading-snug">{item.title}</span>
+                        <span className="mt-1 block text-sm text-slate-600">{[item.channelName, item.duration].filter(Boolean).join(" • ")}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        ) : (
+          <>
+            <form onSubmit={(e) => { e.preventDefault(); handleManualValidate(); }}>
+              <label htmlFor="video-address" className={fieldLabel}>YouTube link</label>
+              <div className="flex gap-2.5">
+                <input id="video-address" type="text" value={manualUrl} onChange={(e) => setManualUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." className={`${field} flex-1 min-w-0`} />
+                <button type="submit" disabled={!manualUrl.trim()} className={btnOutline}>Check Link</button>
+              </div>
+              <p className="mt-1.5 text-sm text-slate-600">Watch links, short youtu.be links and Shorts all work.</p>
+            </form>
+            {manualValidation && !manualValidation.isValid && <p role="alert" className={noteError}>{manualValidation.error}</p>}
+            {manualValidation?.isValid && selectedVideo && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                <VideoCheck video={selectedVideo} />
+                <div className="space-y-3.5">
+                  <div><label htmlFor="video-title" className={fieldLabel}>Video title</label><input id="video-title" type="text" value={selectedVideo.title} onChange={(e) => setSelectedVideo({ ...selectedVideo, title: e.target.value })} placeholder="Title learners will see" className={field} /></div>
+                  <div><label htmlFor="video-owner" className={fieldLabel}>Channel name</label><input id="video-owner" type="text" value={selectedVideo.channelName} onChange={(e) => setSelectedVideo({ ...selectedVideo, channelName: e.target.value })} placeholder="e.g. Mathisipan" className={field} /></div>
+                  <div><label htmlFor="video-note" className={fieldLabel}>Note for learners (optional)</label><textarea id="video-note" rows={2} value={selectedVideo.notes ?? ""} onChange={(e) => setSelectedVideo({ ...selectedVideo, notes: e.target.value })} placeholder="What to watch for" className={textarea} /></div>
                 </div>
-                <select
-                  value={selectedGrade}
-                  onChange={(e) => setSelectedGrade(Number(e.target.value))}
-                  className="px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700"
-                >
-                  <option value={7}>Grade 7</option>
-                  <option value={8}>Grade 8</option>
-                  <option value={9}>Grade 9</option>
-                  <option value={10}>Grade 10</option>
-                </select>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => handleSearch(searchQuery)}
-                  disabled={isSearching}
-                  className="text-xs px-4 bg-red-600 hover:bg-red-700"
-                >
-                  {isSearching ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : "Search"}
-                </Button>
               </div>
-
-              {/* Quick Topic Chips */}
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                <span className="text-slate-400 font-medium">Quick Topics:</span>
-                {["Integers", "Adding Integers", "Subtracting Integers", "Comparing Integers", "Absolute Value"].map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery(chip);
-                      handleSearch(chip);
-                    }}
-                    className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors font-medium"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-
-              {/* Results List */}
-              <div className="space-y-2.5 pt-2">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">
-                  Curated Mathisipan Results ({searchResults.length})
-                </span>
-
-                {searchResults.length === 0 ? (
-                  <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-500 text-xs">
-                    No videos found matching your query. Try a different search term or paste a YouTube URL.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {searchResults.map((item) => {
-                      const isSelected = selectedVideo?.videoId === item.videoId;
-                      return (
-                        <div
-                          key={item.videoId}
-                          onClick={() => handleSelectSearchResult(item)}
-                          className={`p-3 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
-                            isSelected
-                              ? "border-red-500 bg-red-50/40 ring-2 ring-red-500/20 shadow-xs"
-                              : "border-slate-200 hover:border-slate-300 bg-white"
-                          }`}
-                        >
-                          <div className="space-y-2">
-                            <div className="relative aspect-video rounded-xl overflow-hidden bg-slate-900 border border-slate-100">
-                              <img
-                                src={item.thumbnailUrl}
-                                alt={item.title}
-                                loading="lazy"
-                                className="w-full h-full object-cover"
-                              />
-                              {item.duration && (
-                                <span className="absolute bottom-1.5 right-1.5 bg-slate-900/80 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded-md flex items-center gap-1">
-                                  <Clock className="w-2.5 h-2.5" />
-                                  <span>{item.duration}</span>
-                                </span>
-                              )}
-                              <span className="absolute top-1.5 left-1.5 bg-red-600/90 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-md uppercase tracking-wider">
-                                Mathisipan
-                              </span>
-                            </div>
-
-                            <div>
-                              <h4 className="text-xs font-bold text-slate-900 line-clamp-2">
-                                {item.title}
-                              </h4>
-                              <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">
-                                {item.description}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px]">
-                            <span className="text-slate-500 font-medium">{item.channelName}</span>
-                            <span
-                              className={`font-semibold ${
-                                isSelected ? "text-red-600 font-bold" : "text-blue-600 hover:underline"
-                              }`}
-                            >
-                              {isSelected ? "Selected ✓" : "Select Video"}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : (
-            /* TAB 2: MANUAL URL FALLBACK */
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  YouTube Video URL or Video ID
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                    value={manualUrl}
-                    onChange={(e) => setManualUrl(e.target.value)}
-                    className="flex-1 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-red-500 font-mono"
-                  />
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={handleManualValidate}
-                    className="text-xs px-4 bg-slate-900 hover:bg-slate-800"
-                  >
-                    Validate URL
-                  </Button>
-                </div>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Supports standard watch links, share links (youtu.be), embeds, and shorts.
-                </p>
-              </div>
-
-              {manualValidation && (
-                <div
-                  className={`p-3.5 rounded-2xl border text-xs ${
-                    manualValidation.isValid
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                      : "bg-red-50 border-red-200 text-red-700"
-                  }`}
-                >
-                  <div className="flex items-center gap-2 font-bold">
-                    {manualValidation.isValid ? (
-                      <>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        <span>Valid YouTube Video ID: {manualValidation.videoId}</span>
-                      </>
-                    ) : (
-                      <>
-                        <AlertCircle className="w-4 h-4 text-red-600" />
-                        <span>{manualValidation.error}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Live Preview Panel (Before Attachment) */}
-          {selectedVideo && (
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                <span className="flex items-center gap-1.5 text-emerald-700">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Ready to Attach (Preview)</span>
-                </span>
-                <span className="text-[11px] font-mono text-slate-400">ID: {selectedVideo.videoId}</span>
-              </div>
-
-              <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-300 shadow-inner">
-                <iframe
-                  src={`${YOUTUBE_CONFIG.mathisipan.embedBaseUrl}/${selectedVideo.videoId}?rel=0`}
-                  title={selectedVideo.title}
-                  loading="lazy"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                  className="w-full h-full border-0"
-                />
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-slate-600">
-                <div className="space-y-0.5">
-                  <h4 className="font-bold text-slate-900">{selectedVideo.title}</h4>
-                  <span className="text-[11px] text-slate-500">
-                    Source: {selectedVideo.channelName} • Hosted on YouTube
-                  </span>
-                </div>
-                <a
-                  href={selectedVideo.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-blue-600 hover:underline flex items-center gap-1 text-[11px] shrink-0"
-                >
-                  <span>Verify on YouTube</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="p-4 sm:p-5 border-t border-slate-100 flex items-center justify-between gap-3 bg-slate-50/50 shrink-0">
-          <Button variant="outline" size="sm" onClick={onClose} className="text-xs">
-            Cancel
-          </Button>
-
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleConfirmAttach}
-            disabled={!selectedVideo}
-            className="text-xs px-5 bg-red-600 hover:bg-red-700 gap-1.5 font-bold"
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Confirm & Attach Video Resource</span>
-          </Button>
-        </div>
-      </div>
-    </div>
+            )}
+          </>
+        )}
+      </TabPanel>
+    </Dialog>
   );
 }

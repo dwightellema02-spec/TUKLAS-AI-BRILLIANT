@@ -25,6 +25,9 @@ export interface QuestionRendererProps {
   verdict?: Verdict;
 }
 
+/** Learners get pairs and items already mixed by the server. In a teacher's preview the stored order is the answer, so it is turned around. */
+const mixed = <T,>(list: T[] = []) => [...list].reverse();
+
 /** A question and the input that fits its type. */
 export function QuestionRenderer({ question, value, onChange, disabled = false, verdict = null }: QuestionRendererProps) {
   const data = questionDataOf(question);
@@ -45,12 +48,12 @@ export function QuestionRenderer({ question, value, onChange, disabled = false, 
           <MatchingQuestion
             {...common}
             leftItems={data.leftItems || (data.matchingPairs ?? []).map((p: any) => p.left)}
-            rightOptions={data.rightOptions || (data.matchingPairs ?? []).map((p: any) => p.right)}
+            rightOptions={data.rightOptions || mixed(data.matchingPairs).map((p: any) => p.right)}
             value={value || {}}
           />
         );
       case "ORDERING": {
-        const items = data.itemsToOrder || data.orderingItems || [];
+        const items = data.itemsToOrder || mixed(data.orderingItems);
         return <OrderingQuestion {...common} items={items} value={Array.isArray(value) ? value : items} />;
       }
       default: // TEXT_INPUT and any later type

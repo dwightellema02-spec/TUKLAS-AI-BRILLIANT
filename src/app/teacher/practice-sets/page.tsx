@@ -1,42 +1,34 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Library, Plus, Target } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
-import { PracticeSetStatus } from "@prisma/client";
-import {
-  ArrowLeft,
-  Plus,
-  Target,
-  Layers,
-  BookOpen,
-  Eye,
-  CheckCircle,
-  Clock,
-  Sparkles,
-  ChevronRight,
-  Trash2,
-} from "lucide-react";
+import { StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
+import { NewSetDialog } from "@/components/teacher/practice/NewSetDialog";
+import { SetQuestionsDialog } from "@/components/teacher/practice/SetQuestionsDialog";
+import { PageState } from "@/components/ui/PageState";
+import { Panel } from "@/components/ui/Panel";
+import { StatusPill } from "@/components/ui/StatusPill";
+import { btnOutline, btnPrimary, noteOk } from "@/components/ui/styles";
+import { useSetChoices } from "@/lib/teacher/use-set-choices";
 
 export interface TeacherPracticeSetsPageProps {
   onNavigate?: (path: string) => void;
 }
 
-export default function TeacherPracticeSetsPage({
-  onNavigate,
-}: TeacherPracticeSetsPageProps) {
-  const { user } = useAuth();
-  const [practiceSets, setPracticeSets] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showCreateModal, setShowCreateModal] = useState(false);
+/** "12 questions (4 easy, 5 average, 3 hard)" */
+function questionLine(set: any): string {
+  const total = set.questions?.length || set.questionCount || 0;
+  const levels = [["EASY", "easy"], ["MEDIUM", "average"], ["HARD", "hard"]].map(([key, word]) => [(set.questions ?? []).filter((x: any) => x.question?.difficulty === key).length, word] as const).filter(([n]) => n > 0);
+  return `${total} question${total === 1 ? "" : "s"}${levels.length ? ` (${levels.map(([n, word]) => `${n} ${word}`).join(", ")})` : ""}`;
+}
 
-  // New Practice Set Form
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  // no lesson by default: a made-up demo lesson id does not exist in a real database
-  const [lessonId, setLessonId] = useState("");
-  const [status, setStatus] = useState<PracticeSetStatus>("DRAFT");
-  const [saving, setSaving] = useState(false);
+export default function TeacherPracticeSetsPage({ onNavigate }: TeacherPracticeSetsPageProps) {
+  const { user } = useAuth();
+  const [practiceSets, setPracticeSets] = useState<any[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [openSet, setOpenSet] = useState<any | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const choices = useSetChoices(creating || openSet !== null);
 
   const handleNav = (path: string) => {
     if (onNavigate) onNavigate(path);
@@ -44,17 +36,15 @@ export default function TeacherPracticeSetsPage({
   };
 
   const loadPracticeSets = async () => {
-    setLoading(true);
+    setFailed(false);
     try {
       const res = await fetch("/api/practice-sets");
-      if (res.ok) {
-        const json = await res.json();
-        setPracticeSets(json.data || []);
-      }
+      if (!res.ok) throw new Error(String(res.status));
+      const json = await res.json();
+      setPracticeSets(json.data || []);
     } catch (e) {
       console.error("Error loading practice sets", e);
-    } finally {
-      setLoading(false);
+      setFailed(true);
     }
   };
 
@@ -62,213 +52,57 @@ export default function TeacherPracticeSetsPage({
     loadPracticeSets();
   }, []);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
+  // "Week 2, Day 10" after "Week 2, Day 9"
+  const sorted = useMemo(() => [...(practiceSets ?? [])].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })), [practiceSets]);
+  const mine = (set: any) => user?.role === "ADMIN" || !set.createdById || set.createdById === user?.id; // the server lets a teacher change only their own sets
 
-    setSaving(true);
-    try {
-      const res = await fetch("/api/practice-sets", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          description,
-          lessonId: lessonId || undefined,
-          status,
-        }),
-      });
-      if (res.ok) {
-        setTitle("");
-        setDescription("");
-        setShowCreateModal(false);
-        loadPracticeSets();
-      }
-    } catch (e) {
-      console.error("Failed to create practice set", e);
-    } finally {
-      setSaving(false);
-    }
-  };
+  if (!practiceSets) return failed ? <PageState title="The practice sets could not be loaded" text="Check the internet connection, then try again." onRetry={loadPracticeSets} /> : <PageState loading title="Opening practice sets…" />;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <button
-            type="button"
-            onClick={() => handleNav("/teacher")}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 mb-2 cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Teacher Dashboard</span>
-          </button>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Practice Sets Manager
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-            Organize questions into structured practice activities linked to lesson blocks and skills.
-          </p>
-        </div>
+    <StaffPage className="space-y-4 xl:space-y-5">
+      <StaffHead
+        crumbs={[{ label: "Dashboard", path: "/teacher" }, { label: "Practice Sets" }]}
+        onNavigate={handleNav}
+        title="Practice Sets"
+        text="Group questions into sets that learners practice after a lesson. Tuklas checks every answer and uses the results to suggest the next step."
+        actions={
+          <>
+            <button type="button" onClick={() => handleNav("/teacher/question-bank")} className={btnOutline}><Library className="w-4 h-4" />Question Bank</button>
+            <button type="button" onClick={() => setCreating(true)} className={btnPrimary}><Plus className="w-4 h-4" />New Practice Set</button>
+          </>
+        }
+      />
+      {notice && <p role="status" className={noteOk}>{notice}</p>}
 
-        <Button
-          variant="primary"
-          onClick={() => setShowCreateModal(true)}
-          className="gap-2 shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Practice Set</span>
-        </Button>
-      </div>
-
-      {loading ? (
-        <div className="py-20 text-center text-xs text-slate-400">
-          Loading practice sets...
-        </div>
-      ) : practiceSets.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center space-y-3">
-          <Target className="w-10 h-10 text-slate-300 mx-auto" />
-          <h2 className="text-base font-bold text-slate-700">No practice sets authored yet</h2>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Assemble approved questions into practice sets to link with curriculum lessons.
-          </p>
-          <Button variant="primary" size="sm" onClick={() => setShowCreateModal(true)}>
-            <Plus className="w-3.5 h-3.5 mr-1" />
-            <span>Create Practice Set</span>
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {practiceSets.map((ps) => {
-            const isPublished = ps.status === "PUBLISHED";
-            const qCount = ps.questions?.length || ps.questionCount || 0;
-
-            return (
-              <div
-                key={ps.id}
-                className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-base font-bold text-slate-900">
-                      {ps.title}
-                    </h2>
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] font-semibold ${
-                        isPublished
-                          ? "bg-teal-50 text-teal-800 border-teal-200"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {ps.status}
-                    </Badge>
-                    {ps.lesson && (
-                      <span className="text-xs text-slate-500 font-medium">
-                        • {ps.lesson.title}
-                      </span>
-                    )}
-                  </div>
-
-                  {ps.description && (
-                    <p className="text-xs text-slate-600 max-w-xl">
-                      {ps.description}
-                    </p>
-                  )}
-
-                  <div className="flex items-center gap-3 text-xs text-slate-500 pt-1">
-                    <span className="font-semibold text-slate-700">
-                      {qCount} Question{qCount === 1 ? "" : "s"}
-                    </span>
-                    <span>•</span>
-                    <span>Created: {new Date(ps.createdAt).toLocaleDateString()}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 self-end sm:self-center">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleNav(`/student/practice/${ps.id}`)}
-                    className="text-xs gap-1.5"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Student View</span>
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Create Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 max-w-md w-full shadow-xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">
-              Create New Practice Set
-            </h3>
-
-            <form onSubmit={handleCreate} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Title
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Integer Addition & Sign Rules Practice"
-                  className="w-full p-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Description
-                </label>
-                <textarea
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Brief description of skills tested..."
-                  className="w-full p-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                  Initial Status
-                </label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as PracticeSetStatus)}
-                  className="w-full p-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                >
-                  <option value="DRAFT">Draft</option>
-                  <option value="PUBLISHED">Published</option>
-                </select>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                >
-                  Cancel
-                </Button>
-                <Button variant="primary" type="submit" disabled={saving}>
-                  {saving ? "Creating..." : "Create Practice Set"}
-                </Button>
-              </div>
-            </form>
+      <Panel title="All Practice Sets" action={<span className="text-sm text-slate-600 whitespace-nowrap">{sorted.length} set{sorted.length === 1 ? "" : "s"}</span>}>
+        {sorted.length === 0 ? (
+          <div className="py-10 text-center">
+            <Target aria-hidden="true" className="w-9 h-9 text-tuklas-primary mx-auto" />
+            <p className="mt-3 text-base font-bold text-tuklas-topbar">No practice sets yet</p>
+            <p className="mt-1 text-sm text-slate-600">Choose "New Practice Set" to make the first one.</p>
           </div>
-        </div>
-      )}
-    </div>
+        ) : (
+          <ul data-testid="practice-sets" className="divide-y divide-[#E8EEFB]">
+            {sorted.map((set) => (
+              <li key={set.id} className="flex flex-col md:flex-row md:items-center gap-x-5 gap-y-2.5 py-3.5 first:pt-1 last:pb-1">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[15px] font-semibold text-tuklas-topbar leading-snug">{set.title}</h3>
+                  {set.description && <p className="mt-0.5 text-sm text-slate-700 max-w-3xl">{set.description}</p>}
+                  <p className="mt-0.5 text-sm text-slate-600">{[questionLine(set), set.lesson?.title ? `Lesson: ${set.lesson.title}` : null, set.skill?.title ? `Skill: ${set.skill.title}` : null, set.createdAt ? `Created ${new Date(set.createdAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}` : null].filter(Boolean).join(" • ")}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 md:justify-end">
+                  <span className="max-sm:w-full"><StatusPill status={set.status} /></span>
+                  <button type="button" onClick={() => { setNotice(null); setOpenSet(set); }} aria-label={`Questions in ${set.title}`} className={btnOutline}>Questions</button>
+                  <button type="button" onClick={() => handleNav(`/student/practice/${set.id}`)} aria-label={`View ${set.title} as a learner`} className={btnOutline}>View as Learner</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      {creating && <NewSetDialog choices={choices} onClose={() => setCreating(false)} onCreated={(title) => { setCreating(false); setNotice(`"${title}" was created.`); loadPracticeSets(); }} />}
+      {openSet && <SetQuestionsDialog key={openSet.id} set={openSet} choices={choices} canChange={mine(openSet)} onClose={() => setOpenSet(null)} onChanged={loadPracticeSets} />}
+    </StaffPage>
   );
 }
