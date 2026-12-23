@@ -72,8 +72,8 @@ export default function StudentMasteryPage({ onNavigate }: { onNavigate?: (path:
   const masteredAnswers = mastered.reduce((n, r) => n + r.answers, 0);
   const masteredAccuracy = masteredAnswers ? Math.round(mastered.reduce((n, r) => n + r.accuracy * r.answers, 0) / masteredAnswers) : null;
 
-  const practice = async (skillId: string | null) => {
-    const id = await findPracticeSetId(skillId);
+  const practice = async (skill: SkillRow | null) => {
+    const id = await findPracticeSetId(skill?.id, skill?.lessonId);
     if (id) go(`/student/practice/${id}`);
     else window.alert("Your teacher has not published a practice set yet.");
   };
@@ -139,7 +139,7 @@ function Kpi({ icon, title, note, className = "" }: { icon: React.ReactNode; tit
   );
 }
 
-function CompetencyCard({ group, number, onOpen, onPractice }: { group: SkillGroup; number: number | null; onOpen: (path: string) => void; onPractice: (skillId: string) => void }) {
+function CompetencyCard({ group, number, onOpen, onPractice }: { group: SkillGroup; number: number | null; onOpen: (path: string) => void; onPractice: (skill: SkillRow) => void }) {
   const mastered = group.skills.filter((s) => s.level === "MASTERED").length;
   return (
     <details open className="group/comp bg-white rounded-2xl border border-[#D9E2F5] shadow-card overflow-hidden">
@@ -172,20 +172,20 @@ function statusLine(s: SkillRow) {
 }
 
 /** What to do with the skill: go on with its lesson, learn it, practice it, or look back at a mastered one. */
-function SkillAction({ skill, onOpen, onPractice }: { skill: SkillRow; onOpen: (path: string) => void; onPractice: (skillId: string) => void }) {
+function SkillAction({ skill, onOpen, onPractice }: { skill: SkillRow; onOpen: (path: string) => void; onPractice: (skill: SkillRow) => void }) {
   const cls = "h-9 min-w-[74px] px-3 rounded-lg border border-[#B9CBF3] bg-white text-sm font-semibold text-tuklas-primary hover:bg-blue-50 whitespace-nowrap";
   const button = (label: string, run: () => void) => <button type="button" onClick={run} aria-label={`${label}: ${skill.title}`} className={cls}>{label}</button>;
   const lesson = () => onOpen(`/student/lessons/${skill.lessonId}`);
   if (skill.level === "MASTERED") return button("Review", () => onOpen(`/student/mastery/${skill.id}`));
   if (skill.lessonState === "IN_PROGRESS") return button("Continue", lesson);
-  if (skill.level === "PROFICIENT" || skill.level === "DEVELOPING") return button("Practice", () => onPractice(skill.id));
+  if (skill.level === "PROFICIENT" || skill.level === "DEVELOPING") return button("Practice", () => onPractice(skill));
   if (skill.lessonId && skill.lessonState !== "LOCKED") return button("Learn", lesson);
-  if (skill.answers > 0) return button("Practice", () => onPractice(skill.id));
+  if (skill.answers > 0) return button("Practice", () => onPractice(skill));
   return <Lock aria-hidden="true" className="w-5 h-5 text-slate-400 mx-6" />;
 }
 
 /** A short nudge from the robot. It is written from the learner's own levels, not by the AI. */
-function Coach({ name, rows, mastered, onOpenLesson, onPractice }: { name: string; rows: SkillRow[]; mastered: number; onOpenLesson: (id: string) => void; onPractice: (skillId: string | null) => void }) {
+function Coach({ name, rows, mastered, onOpenLesson, onPractice }: { name: string; rows: SkillRow[]; mastered: number; onOpenLesson: (id: string) => void; onPractice: (skill: SkillRow | null) => void }) {
   const focus = focusSkill(rows);
   const next: Partial<Record<MasteryLevel, MasteryLevel>> = { LEARNING: "DEVELOPING", DEVELOPING: "PROFICIENT", PROFICIENT: "MASTERED" };
   const to = focus ? next[focus.level] : undefined;
@@ -201,7 +201,7 @@ function Coach({ name, rows, mastered, onOpenLesson, onPractice }: { name: strin
       </div>
       <button
         type="button"
-        onClick={() => (focus && !to && focus.lessonId ? onOpenLesson(focus.lessonId) : onPractice(focus?.id ?? null))}
+        onClick={() => (focus && !to && focus.lessonId ? onOpenLesson(focus.lessonId) : onPractice(focus))}
         className="mt-4 w-full h-12 rounded-lg bg-tuklas-primary hover:bg-tuklas-primary-hover text-white text-base font-semibold"
       >
         {focus && !to ? "Start This Lesson" : "Take Mastery Challenge"} <span aria-hidden="true">→</span>

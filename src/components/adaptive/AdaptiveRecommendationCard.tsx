@@ -54,7 +54,7 @@ export function AdaptiveRecommendationCard({
   const iconButton = "w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-tuklas-primary hover:bg-[#EEF3FF] disabled:opacity-50";
 
   return (
-    <section aria-label="Your next step" className={`bg-white rounded-2xl border border-[#D9E2F5] shadow-card p-4 sm:p-5 min-w-0 flex flex-col ${className}`}>
+    <section aria-label="Your next step" className={`bg-white rounded-2xl border border-[#D9E2F5] shadow-card p-4 sm:p-5 min-w-0 flex flex-col @container ${className}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3">
         <h2 className="flex items-center gap-2.5 text-[17px] sm:text-lg font-bold text-tuklas-topbar mr-auto">
           <Sparkles aria-hidden="true" className="w-[22px] h-[22px] text-tuklas-primary" />
@@ -94,9 +94,9 @@ export function AdaptiveRecommendationCard({
         {explanation?.encouragement && <p className="text-[13px] font-medium text-emerald-700">{explanation.encouragement}</p>}
       </div>
 
-      <div className="mt-4 flex flex-col sm:flex-row gap-2.5">
+      <div className="mt-4 flex flex-col @min-[370px]:flex-row gap-2.5">
         {onStartActivity && (
-          <button type="button" onClick={() => onStartActivity(recommendation)} className="sm:flex-1 h-11 shrink-0 px-5 rounded-lg border-[1.5px] border-tuklas-primary text-tuklas-primary bg-white hover:bg-tuklas-primary hover:text-white text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors">
+          <button type="button" onClick={() => onStartActivity(recommendation)} className="@min-[370px]:flex-1 h-11 shrink-0 px-5 rounded-lg border-[1.5px] border-tuklas-primary text-tuklas-primary bg-white hover:bg-tuklas-primary hover:text-white text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors">
             {practice ? "Start Practice" : "Open Lesson"} <ArrowRight aria-hidden="true" className="w-4 h-4" />
           </button>
         )}

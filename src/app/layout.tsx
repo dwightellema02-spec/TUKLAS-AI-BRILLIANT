@@ -3,6 +3,7 @@ import { Navbar } from "@/components/shared/Navbar";
 import { Footer } from "@/components/shared/Footer";
 import { PrivacyGate } from "@/components/privacy/PrivacyGate";
 import { ConnectionNotice } from "@/components/shared/ConnectionNotice";
+import { AccessGate } from "@/components/shared/AccessGate";
 import { LearnerShell } from "@/components/shared/LearnerShell";
 import { StaffShell } from "@/components/shared/StaffShell";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -49,7 +50,7 @@ export default function RootLayout({
     <div className="min-h-screen flex flex-col bg-tuklas-canvas text-slate-900 selection:bg-blue-100 selection:text-blue-900">
       <Navbar currentPath={currentPath} onNavigate={onNavigate} />
       <main className="flex-1" id="main-content">
-        {children}
+        <AccessGate path={currentPath} onNavigate={onNavigate}>{children}</AccessGate>
       </main>
       <Footer onNavigate={onNavigate} />
       <PrivacyGate />

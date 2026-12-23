@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth, authFetch } from "@/lib/auth/auth-context";
-import { AuthModal } from "@/components/auth/AuthModal";
-import { Button } from "@/components/ui/Button";
+import { PageState } from "@/components/ui/PageState";
 import {
   WelcomeHeader,
   RmaStartingPointCard,
@@ -15,13 +14,12 @@ import {
 import type { PathNode } from "@/components/dashboard";
 import { dayStreak } from "@/lib/dashboard/day-streak";
 import { getData } from "@/lib/api/get-data";
-import { findPracticeSetId } from "@/lib/practice/find-practice";
+import { findRecommendedPracticeSetId } from "@/lib/practice/find-practice";
 import { StudentClassesCard } from "@/components/classroom/StudentClassesCard";
 import { AITutorPanel } from "@/components/ai/AITutorPanel";
 import { useOpenTutor } from "@/lib/ai/open-tutor";
 import type { StudentDashboardDataDTO } from "@/lib/dashboard/student-dashboard-types";
 import type { AdaptiveRecommendationDTO } from "@/lib/adaptive/adaptive-types";
-import { GraduationCap, Lock, RotateCcw, Loader2 } from "lucide-react";
 
 export interface StudentPageProps {
   onNavigate?: (path: string) => void;
@@ -29,7 +27,6 @@ export interface StudentPageProps {
 
 export default function StudentPage({ onNavigate }: StudentPageProps) {
   const { user, loading: authLoading } = useAuth();
-  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   // Dashboard Data State
   const [dashboardData, setDashboardData] = useState<StudentDashboardDataDTO | null>(null);
@@ -97,13 +94,13 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
   // Handle Starting Adaptive Activity
   const handleStartAdaptiveActivity = async (rec: AdaptiveRecommendationDTO) => {
     if (rec.recommendedActivityType === "PRACTICE_SET") {
-      const practiceSetId = rec.recommendedPracticeSetId || rec.recommendedActivityId || (await findPracticeSetId(rec.skillId));
+      const practiceSetId = await findRecommendedPracticeSetId(rec);
       if (practiceSetId) handleNav(`/student/practice/${practiceSetId}`);
       else window.alert("Your teacher has not published a practice set yet.");
     } else if (rec.lessonId) {
       handleNav(`/student/lessons/${rec.lessonId}`);
     } else {
-      const practiceSetId = await findPracticeSetId(rec.skillId);
+      const practiceSetId = await findRecommendedPracticeSetId(rec);
       if (practiceSetId) handleNav(`/student/practice/${practiceSetId}`);
       else window.alert("Your teacher has not published a practice set yet.");
     }
@@ -171,74 +168,9 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
   // The learner layout's "AI Tutor" buttons open this page's tutor once the page has loaded.
   useOpenTutor(user && !loading && !authLoading ? handleOpenGeneralChat : null);
 
-  // 1. Unauthenticated Gate
-  if (!authLoading && !user) {
-    return (
-      <div className="py-12 sm:py-20 bg-slate-50 min-h-[calc(100vh-140px)]">
-        <div className="max-w-md mx-auto px-4 text-center">
-          <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-xs">
-            <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4 shadow-2xs">
-              <Lock className="w-8 h-8" />
-            </div>
-            <h1 className="text-xl font-bold text-slate-900 mb-2">Student Area Protected</h1>
-            <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-              Please sign in with a Student account to access your personalized MATATAG learning dashboard, adaptive practice, and skill mastery insights.
-            </p>
-            <div className="space-y-3">
-              <Button
-                variant="primary"
-                fullWidth
-                onClick={() => setAuthModalOpen(true)}
-                className="gap-2 font-bold"
-              >
-                <GraduationCap className="w-4 h-4" />
-                <span>Sign In as Student</span>
-              </Button>
-              <Button variant="ghost" fullWidth onClick={() => handleNav("/")}>
-                Return to Home
-              </Button>
-            </div>
-          </div>
-        </div>
-        <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} defaultRole="STUDENT" />
-      </div>
-    );
-  }
-
-  // 2. Loading State
-  if (loading || authLoading) {
-    return (
-      <div className="py-20 bg-slate-50 min-h-[calc(100vh-140px)] flex flex-col items-center justify-center">
-        <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
-          <Loader2 className="w-6 h-6 animate-spin" />
-        </div>
-        <h2 className="text-sm font-bold text-slate-800">
-          Loading your learning dashboard...
-        </h2>
-        <p className="text-xs text-slate-500 mt-1">
-          Gathering your interactive lessons, adaptive steps, and skill masteries.
-        </p>
-      </div>
-    );
-  }
-
-  // 3. Error State
-  if (error || !dashboardData) {
-    return (
-      <div className="py-16 bg-slate-50 min-h-[calc(100vh-140px)]">
-        <div className="max-w-md mx-auto px-4 text-center">
-          <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-xs">
-            <h2 className="text-lg font-bold text-slate-900 mb-2">Could Not Load Dashboard</h2>
-            <p className="text-sm text-slate-500 mb-6">{error || "Unexpected data error"}</p>
-            <Button variant="primary" onClick={loadDashboard} className="gap-2">
-              <RotateCcw className="w-4 h-4" />
-              <span>Retry</span>
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // A visitor who is not signed in never gets here: the layout asks them to sign in (AccessGate).
+  if (loading || authLoading) return <PageState loading title="Loading your learning dashboard…" text="Getting your lessons, your next step and your skill levels." />;
+  if (error || !dashboardData) return <PageState title="Your dashboard could not be loaded" text={error || "Unexpected data error"} onRetry={loadDashboard} />;
 
   const {
     student,
@@ -321,9 +253,6 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
         context={tutorContext}
         initialHelpLevel="LEVEL_1_HINT"
       />
-
-      {/* Auth Modal for guest/session renew */}
-      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} defaultRole="STUDENT" />
     </div>
   );
 }
