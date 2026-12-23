@@ -4,35 +4,31 @@ import { AuthModal } from "@/components/auth/AuthModal";
 import { Button } from "@/components/ui/Button";
 import {
   WelcomeHeader,
-  ContinueLearningCard,
-  AdaptiveNextStepCard,
-  ProgressOverviewSection,
-  RecentActivityTimeline,
-  NeedHelpSection,
   RmaStartingPointCard,
+  YourProgressCard,
+  LearningPathStrip,
+  RecentActivityCard,
+  NeedHelpCard,
+  QuickHelpTopics,
+  AdaptiveNextStepCard,
 } from "@/components/dashboard";
+import type { PathNode } from "@/components/dashboard";
+import { dayStreak } from "@/lib/dashboard/day-streak";
+import { getData } from "@/lib/api/get-data";
 import { findPracticeSetId } from "@/lib/practice/find-practice";
-import { StudentAssessmentsCard } from "@/components/assessment/StudentAssessmentsCard";
 import { StudentClassesCard } from "@/components/classroom/StudentClassesCard";
 import { AITutorPanel } from "@/components/ai/AITutorPanel";
 import { OPEN_TUTOR_EVENT } from "@/components/shared/LearnerShell";
 import type { StudentDashboardDataDTO } from "@/lib/dashboard/student-dashboard-types";
 import type { AdaptiveRecommendationDTO } from "@/lib/adaptive/adaptive-types";
-import {
-  GraduationCap,
-  ArrowLeft,
-  Lock,
-  RotateCcw,
-  Loader2,
-  Sparkles,
-} from "lucide-react";
+import { GraduationCap, Lock, RotateCcw, Loader2 } from "lucide-react";
 
 export interface StudentPageProps {
   onNavigate?: (path: string) => void;
 }
 
 export default function StudentPage({ onNavigate }: StudentPageProps) {
-  const { user, loading: authLoading, logout } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   // Dashboard Data State
@@ -40,6 +36,9 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshingRec, setRefreshingRec] = useState(false);
+  // Lessons for "My Learning Path" and practice dates for the day streak (null while loading)
+  const [pathNodes, setPathNodes] = useState<PathNode[] | null>(null);
+  const [practiceDates, setPracticeDates] = useState<string[] | null>(null);
 
   // AI Tutor Modal / Drawer State
   const [aiTutorOpen, setAiTutorOpen] = useState(false);
@@ -83,6 +82,12 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
       setLoading(false);
     }
   }, [user, authLoading]);
+
+  useEffect(() => {
+    if (!user) return;
+    getData("/api/student/learning-path").then((d) => setPathNodes(d?.learningPath ?? []));
+    getData("/api/student/practice-history").then((d) => setPracticeDates((d ?? []).flatMap((s: any) => [s.startedAt, s.completedAt]).filter(Boolean)));
+  }, [user]);
 
   // Handle Continuing a Lesson
   const handleContinueLesson = (lessonId: string, _sectionIndex?: number) => {
@@ -250,77 +255,66 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
     rmaStartingPoint,
   } = dashboardData;
 
+  const streak = practiceDates === null ? null : dayStreak([...practiceDates, ...recentActivity.map((a) => a.timestamp)]);
+
+  // One grid for every screen size: the order on a phone and on a computer is set with the "order" classes.
   return (
-    <div className="py-6 sm:py-8 min-h-[calc(100vh-140px)]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* 1. Welcome Section */}
-        <WelcomeHeader
-          studentName={student.name}
-          gradeLevel={student.gradeLevel || 7}
-          subject={curriculum.subject}
-          term={curriculum.term}
-          onOpenLearningPath={() => handleNav("/student/learning-path")}
-          onOpenPracticeHistory={() => handleNav("/student/practice-history")}
-          onAskAI={handleOpenGeneralChat}
-        />
+    <div className="px-4 lg:px-6 pt-4 lg:pt-1 pb-8">
+      <div className="max-w-[1480px] mx-auto space-y-4 lg:space-y-5">
+        <WelcomeHeader studentName={student.name} gradeLevel={student.gradeLevel || 7} subject={curriculum.subject} term={curriculum.term} />
 
-        <StudentAssessmentsCard onOpen={() => handleNav("/student/assessments")} />
-        <div id="my-classes" className="scroll-mt-20"><StudentClassesCard onOpenLesson={(id) => handleNav(`/student/lessons/${id}`)} onOpenPractice={(id) => handleNav(`/student/practice/${id}`)} /></div>
-
-        {/* Phase 52: where the learner starts, from the class's RMA results (never the classification itself) */}
-        {rmaStartingPoint && (
-          <RmaStartingPointCard data={rmaStartingPoint} onOpenLesson={(id) => handleNav(`/student/lessons/${id}`)} />
-        )}
-
-        {/* 2. Continue Learning (Where did I stop? / What am I learning?) */}
-        <ContinueLearningCard
-          continueData={continueLearning}
-          onContinue={handleContinueLesson}
-          onExplorePath={() => handleNav("/student/learning-path")}
-        />
-
-        {/* 3. Your Next Step (Adaptive Recommendation - What should I do next?) */}
-        <AdaptiveNextStepCard
-          recommendation={adaptiveRecommendation}
-          onStartActivity={handleStartAdaptiveActivity}
-          onAskTutor={(rec) => {
-            setTutorContext({
-              lessonId: rec.lessonId || undefined,
-              skillId: rec.skillId || undefined,
-              skillTitle: rec.skillTitle,
-              questionPrompt: rec.explanation?.reason || rec.reason || "Adaptive learning assistance",
-            });
-            setAiTutorOpen(true);
-          }}
-          onDismiss={handleDismissAdaptive}
-          onRefresh={handleRefreshAdaptive}
-          refreshing={refreshingRec}
-        />
-
-        {/* 4. Current Progress & Skill Mastery (How am I progressing?) */}
-        <div id="my-progress" className="scroll-mt-20">
-        <ProgressOverviewSection
-          unit={curriculum.unit}
-          progressSummary={progressSummary}
-          onNavigateSkill={(skillId) => handleNav(`/student/mastery/${skillId}`)}
-          onViewAllSkills={() => handleNav("/student/learning-path")}
-        />
-        </div>
-
-        {/* 5. Recent Activity Timeline */}
-        <RecentActivityTimeline
-          activities={recentActivity}
-          onNavigateItem={(url) => handleNav(url)}
-          onViewAll={() => handleNav("/student/practice-history")}
-        />
-
-        {/* 6. Where can I get help? (Need Help? [Ask Tuklas AI]) */}
-        <div id="ai-tutor" className="scroll-mt-20">
-        <NeedHelpSection
-          topics={quickHelpTopics}
-          onSelectTopic={handleSelectHelpTopic}
-          onOpenGeneralChat={handleOpenGeneralChat}
-        />
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-14 gap-4 lg:gap-5 md:grid-flow-row-dense">
+          {/* Phase 52: where the learner starts, from the class's RMA results (never the classification itself) */}
+          <div className="order-1 md:col-span-2 xl:col-span-8 2xl:col-span-9 min-w-0">
+            <RmaStartingPointCard
+              data={rmaStartingPoint ?? null}
+              continueData={continueLearning}
+              onContinue={() => handleContinueLesson(continueLearning.lessonId, continueLearning.currentSectionIndex)}
+              onOpenLesson={(id) => handleNav(`/student/lessons/${id}`)}
+            />
+          </div>
+          <div className="order-3 md:order-2 xl:col-span-6 2xl:col-span-5 min-w-0">
+            <YourProgressCard unit={curriculum.unit} summary={progressSummary} streak={streak} />
+          </div>
+          <div className="order-7 md:order-3 md:col-span-2 xl:col-span-8 2xl:col-span-9 min-w-0">
+            <LearningPathStrip nodes={pathNodes} onOpenLesson={(id) => handleNav(`/student/lessons/${id}`)} onViewAll={() => handleNav("/student/learning-path")} />
+          </div>
+          <div className="order-6 md:order-4 xl:col-span-6 2xl:col-span-5 min-w-0">
+            <RecentActivityCard activities={recentActivity} onNavigateItem={(url) => handleNav(url)} onOpenHistory={() => handleNav("/student/practice")} />
+          </div>
+          <div className="order-8 md:order-5 xl:col-span-5 min-w-0">
+            <NeedHelpCard onOpenChat={handleOpenGeneralChat} />
+          </div>
+          <img src="/images/believe-learn-achieve.png" alt="Believe. Learn. Achieve." className="hidden xl:block xl:order-7 xl:col-span-4 w-full h-auto self-end rounded-2xl" />
+          <div className="order-2 md:order-8 xl:col-span-7 min-w-0">
+            <AdaptiveNextStepCard
+              recommendation={adaptiveRecommendation}
+              onStartActivity={handleStartAdaptiveActivity}
+              onAskTutor={(rec) => {
+                setTutorContext({
+                  lessonId: rec.lessonId || undefined,
+                  skillId: rec.skillId || undefined,
+                  skillTitle: rec.skillTitle,
+                  questionPrompt: rec.explanation?.reason || rec.reason || "Adaptive learning assistance",
+                });
+                setAiTutorOpen(true);
+              }}
+              onDismiss={handleDismissAdaptive}
+              onRefresh={handleRefreshAdaptive}
+              refreshing={refreshingRec}
+            />
+          </div>
+          <StudentClassesCard
+            onOpenLesson={(id) => handleNav(`/student/lessons/${id}`)}
+            onOpenPractice={(id) => handleNav(`/student/practice/${id}`)}
+            onOpenAssessments={() => handleNav("/student/assessments")}
+            onViewAll={() => handleNav("/student/classes")}
+            classesClassName="order-4 md:order-9 xl:col-span-7"
+            joinClassName="order-5 md:order-6 xl:col-span-5"
+          />
+          <div className="order-9 md:order-10 md:col-span-2 xl:col-span-14 min-w-0">
+            <QuickHelpTopics topics={quickHelpTopics} onSelectTopic={handleSelectHelpTopic} />
+          </div>
         </div>
       </div>
 

@@ -39,7 +39,7 @@ export function Footer({ onNavigate, compact = false }: FooterProps) {
   if (compact) {
     return (
       <footer className="mt-4 border-t border-slate-200/80 text-xs text-slate-500">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="max-w-[1528px] mx-auto px-4 lg:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <p>© {new Date().getFullYear()} Tuklas AI • Grade 7 Mathematics • Version {siteConfig.version}</p>
           <div className="flex items-center gap-3">
             <StorageStatus />

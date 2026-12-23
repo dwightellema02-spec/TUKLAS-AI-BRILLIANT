@@ -11,7 +11,9 @@ import StudentPage from "@/app/student/page";
 import StudentLearningPathPage from "@/app/student/learning-path/page";
 import StudentLessonPage from "@/app/student/lessons/[id]/page";
 import StudentPracticePage from "@/app/student/practice/[id]/page";
-import StudentPracticeHistoryPage from "@/app/student/practice-history/page";
+import StudentPracticeSetsPage from "@/app/student/practice/page";
+import StudentClassesPage from "@/app/student/classes/page";
+import StudentMasteryPage from "@/app/student/mastery/page";
 import StudentMasteryDetailPage from "@/app/student/mastery/[skillId]/page";
 import TeacherPage from "@/app/teacher/page";
 import TeacherCurriculumPage from "@/app/teacher/curriculum/page";
@@ -75,7 +77,10 @@ export default function App() {
     if (normalized === "/") return <LandingPage onNavigate={navigate} />;
     if (normalized === "/student") return <StudentPage onNavigate={navigate} />;
     if (normalized === "/student/learning-path") return <StudentLearningPathPage onNavigate={navigate} />;
-    if (normalized === "/student/practice-history") return <StudentPracticeHistoryPage onNavigate={navigate} />;
+    // Practice sets and the practice history are one page (the second address is kept for old links)
+    if (normalized === "/student/practice" || normalized === "/student/practice-history") return <StudentPracticeSetsPage onNavigate={navigate} />;
+    if (normalized === "/student/classes") return <StudentClassesPage onNavigate={navigate} />;
+    if (normalized === "/student/mastery") return <StudentMasteryPage onNavigate={navigate} />;
     if (normalized === "/teacher") return <TeacherPage onNavigate={navigate} />;
     if (normalized === "/teacher/curriculum") return <TeacherCurriculumPage onNavigate={navigate} />;
     if (normalized === "/teacher/lessons") return <TeacherLessonsPage onNavigate={navigate} />;

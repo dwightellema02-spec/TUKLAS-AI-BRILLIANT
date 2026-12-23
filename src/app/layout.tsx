@@ -19,10 +19,11 @@ export default function RootLayout({
 }: RootLayoutProps) {
   const { user } = useAuth();
   // Signed-in learners get the learner layout (sidebar / bottom tabs) on their pages; everyone else keeps the top bar.
-  if (user?.role === "STUDENT" && currentPath.startsWith("/student")) {
+  const shared = currentPath.startsWith("/account");
+  if (user?.role === "STUDENT" && (currentPath.startsWith("/student") || shared)) {
     return (
       <>
-        <LearnerShell currentPath={currentPath} onNavigate={onNavigate} footer={<Footer onNavigate={onNavigate} />}>
+        <LearnerShell currentPath={currentPath} onNavigate={onNavigate} footer={<Footer onNavigate={onNavigate} compact />}>
           {children}
         </LearnerShell>
         <PrivacyGate />

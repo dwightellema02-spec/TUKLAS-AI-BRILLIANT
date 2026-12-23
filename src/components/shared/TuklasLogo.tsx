@@ -22,7 +22,7 @@ export const TuklasLogo: React.FC<TuklasLogoProps> = ({
       viewBox="0 0 64 54"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={variant === "stacked" ? "w-[74px] h-[62px] shrink-0" : size === "lg" ? "w-11 h-10 min-[1400px]:w-14 min-[1400px]:h-12 shrink-0" : "w-10 h-9 shrink-0"}
+      className={variant === "stacked" ? "w-[74px] h-[62px] [@media(min-height:900px)]:w-[98px] [@media(min-height:900px)]:h-[82px] shrink-0" : size === "lg" ? "w-11 h-10 min-[1400px]:w-14 min-[1400px]:h-12 shrink-0" : "w-10 h-9 shrink-0"}
       aria-hidden="true"
     >
       {/* Top 5-point glowing star */}
@@ -78,11 +78,11 @@ export const TuklasLogo: React.FC<TuklasLogoProps> = ({
     return (
       <div className={`flex flex-col items-center text-center select-none ${className}`}>
         {icon}
-        <span className="mt-1 text-2xl font-extrabold tracking-tight text-white leading-none">
+        <span className="mt-1 text-2xl [@media(min-height:900px)]:text-[40px] font-extrabold tracking-tight text-white leading-none">
           Tuklas
         </span>
         {subtitle && (
-          <span className="mt-1 text-[11px] font-medium tracking-wide text-blue-200/90">
+          <span className="mt-1 [@media(min-height:900px)]:mt-2 text-[11px] [@media(min-height:900px)]:text-[14.5px] font-medium tracking-wide [@media(min-height:900px)]:tracking-normal text-blue-100/95">
             {subtitle}
           </span>
         )}
