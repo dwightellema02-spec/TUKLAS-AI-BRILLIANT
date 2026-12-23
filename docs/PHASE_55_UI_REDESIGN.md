@@ -49,7 +49,8 @@ attendance and lesson schedules, weak competencies per learner, a choice of tuto
 * The research file always says 0 for the time of an answer and NONE for the kind of mistake. No question can be marked as an
   application question, so the "Application" measure stays empty.
 * The status of a practice set cannot be changed after it is made.
-* AI settings are lost when the server restarts, and they apply to all teachers.
+* AI settings are lost when the server restarts, and they apply to all teachers. "Open Student Questions", the engine and the model are saved,
+  but nothing uses them. The page says so.
 * Files that nothing uses any more: `src/components/ui/Badge.tsx`, `Card.tsx`, `Container.tsx`, `src/components/shared/Logo.tsx`,
   `src/components/mastery/SkillMasteryCard.tsx`.
 

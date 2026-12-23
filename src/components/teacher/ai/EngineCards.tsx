@@ -31,7 +31,7 @@ export function EngineStatusCard({ form, set, test }: { form: AISettings; set: (
           <div><label htmlFor="ai-provider" className={fieldLabel}>AI Provider Engine</label><select id="ai-provider" value={form.provider} onChange={(e) => set({ provider: e.target.value })} className={selectField}><option value="gemini">Google Gemini AI</option><option value="local">Local Pedagogical Rule Engine (no outside service)</option></select></div>
           <div><label htmlFor="ai-model" className={fieldLabel}>Model Identifier</label><input id="ai-model" type="text" value={form.model} onChange={(e) => set({ model: e.target.value })} className={field} /></div>
           <Switch className="w-full justify-between" label="Open Student Questions" checked={form.allowDirectStudentChat} onChange={(on) => set({ allowDirectStudentChat: on })} />
-          <p className="text-[13px] text-slate-600 leading-relaxed">These are saved as preferences. The engine and model that answer are the ones set up on the server by the administrator.</p>
+          <p className="text-[13px] text-slate-600 leading-relaxed">These three are saved as preferences only. The engine and model that answer are the ones set up on the server by the administrator, and learners can ask open questions whenever the AI Tutor is on.</p>
         </div>
       </details>
     </Panel>
