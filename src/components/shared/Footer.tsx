@@ -15,7 +15,7 @@ export interface FooterProps {
 function StorageStatus() {
   const { dbStatus } = useAuth();
   if (!dbStatus) return null;
-  const live = dbStatus.connected;
+  const live = dbStatus.connected && dbStatus.provider !== "in-memory-sandbox"; // the demo store also reports "connected"
   return (
     <span className="inline-flex items-center gap-1.5" title={live ? "Your work is saved in the database." : "No database is connected. Anything you do here is lost when the server restarts."}>
       <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${live ? "bg-emerald-500" : "bg-amber-500"}`} />
