@@ -10,7 +10,7 @@ export interface BellItem {
 }
 
 /** The bell lists things that are waiting right now (it is a to-do list from live data, not a log of messages). */
-export function NotificationBell({ items, tone = "light", emptyText = "Nothing is waiting for you." }: { items: BellItem[]; tone?: "light" | "dark"; emptyText?: string }) {
+export function NotificationBell({ items, tone = "light", heading = "Waiting for you", emptyText = "Nothing is waiting for you." }: { items: BellItem[]; tone?: "light" | "dark"; heading?: string; emptyText?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(open, ref, () => setOpen(false));
@@ -33,7 +33,7 @@ export function NotificationBell({ items, tone = "light", emptyText = "Nothing i
       </button>
       {open && (
         <div className="absolute right-0 top-full mt-2 w-[290px] sm:w-80 max-w-[calc(100vw-24px)] bg-white rounded-xl border border-slate-200 shadow-lg z-50 overflow-hidden text-left">
-          <p className="px-4 py-3 text-sm font-bold text-tuklas-topbar border-b border-slate-100">Waiting for you</p>
+          <p className="px-4 py-3 text-sm font-bold text-tuklas-topbar border-b border-slate-100">{heading}</p>
           {items.length === 0 ? (
             <p className="px-4 py-5 text-sm text-slate-500">{emptyText}</p>
           ) : (

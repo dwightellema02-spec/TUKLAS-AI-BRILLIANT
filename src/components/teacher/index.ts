@@ -1,4 +1,3 @@
-export * from "./TeacherNav";
 export * from "./TeacherQuickActions";
 export * from "./TeacherStatsOverview";
 export * from "./MasteryDistributionCard";
@@ -9,7 +8,5 @@ export * from "./TeacherAIAssistantModal";
 export * from "./StudentTable";
 export * from "./StudentDetailView";
 export * from "./ClassInsightCards";
-export { LessonAccessCard } from "./LessonAccessCard";
-export { RmaResultsCard } from "./RmaResultsCard";
 export { AddUnitForm } from "./AddUnitForm";
 export { UnitStructureCard } from "./UnitStructureCard";

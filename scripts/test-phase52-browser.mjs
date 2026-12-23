@@ -45,6 +45,7 @@ await tp.goto(`${base}/teacher/classes/${cls.id}`); await tp.waitForTimeout(2500
 const card = tp.getByTestId("rma-card");
 check(await card.count() === 1 && /Rapid Mathematics Assessment/.test(await card.innerText()), "The class screen has the RMA results card");
 check(/Ana/.test(await card.innerText()) && /Ben/.test(await card.innerText()), "Both learners are listed");
+await tp.getByTestId("rma-enter").click();
 await tp.getByLabel("Number of items in this RMA").fill("40");
 await tp.getByLabel(`Score of ${ana}`).fill("12");
 await tp.getByLabel(`Classification of ${ana}`).selectOption("Not Proficient");
@@ -56,10 +57,13 @@ await tp.getByLabel(`Mark ${firstCompetency.code} as weak`).check();
 await tp.getByTestId("rma-save").click(); await tp.waitForTimeout(1500);
 check(/Saved 2 results/.test(await tp.getByTestId("rma-notice").innerText()), "Saving shows 'Saved 2 results'");
 const sumText = await tp.getByTestId("rma-summary-BOSY").innerText();
-check(/mean score 21 of 40/.test(sumText) && /MPS 52\.5%/.test(sumText), `The summary shows mean 21 of 40 and MPS 52.5% (${sumText.replace(/\s+/g, " ").slice(0, 120)})`);
+check(/Mean Score\s+21 \/ 40/.test(sumText) && /\(MPS\)\s+52\.5%/.test(sumText), `The summary shows mean 21 of 40 and MPS 52.5% (${sumText.replace(/\s+/g, " ").slice(0, 120)})`);
 const lv = await tp.getByTestId("rma-levels").innerText();
-check(/Not Proficient\s+1\s+50/.test(lv) && /Proficient\s+1\s+50/.test(lv), "The classification table shows 1 learner (50%) in each");
+check(/^\s*Not Proficient 1 \(50%\)/m.test(lv) && /^\s*Proficient 1 \(50%\)/m.test(lv), `The classification list shows 1 learner (50%) in each (${lv.replace(/\s+/g, " ")})`);
+const records = await tp.getByTestId("rma-records").innerText();
+check(new RegExp(`${ana}\\s+12 / 40\\s+Not Proficient`).test(records) && /BOSY Done/.test(records), "The learner records show the saved score, classification and status");
 await tp.reload(); await tp.waitForTimeout(2500);
+await tp.getByTestId("rma-enter").click();
 check(await tp.getByLabel(`Score of ${ana}`).inputValue() === "12" && await tp.getByLabel(`Classification of ${ana}`).inputValue() === "Not Proficient", "After reloading, the saved values are still there");
 check(/1 marked/.test(await tp.getByTestId("rma-topics-toggle").innerText()), "The weak competency is still marked");
 

@@ -69,6 +69,7 @@ try {
   const tutorBefore = await sApi.post(base + "/api/ai/tutor", { data: { studentQuery: "hi", lessonId: "lsn_02" } });
   check(tutorBefore.status() === 403 && (await tutorBefore.json()).code === "GUARDIAN_CONSENT_REQUIRED", "The student's tutor waits for guardian consent");
   await tp.goto(base + `/teacher/classes/${cls.id}`);
+  await tp.getByRole("tab", { name: /Roster/ }).click();
   const box = tp.getByTestId(`guardian-${sid}`);
   await box.waitFor({ timeout: 15000 });
   check(!(await box.isChecked()), "The class page shows consent as not recorded");

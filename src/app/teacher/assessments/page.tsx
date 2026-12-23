@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { authFetch } from "@/lib/auth/auth-context";
-import { TeacherNav } from "@/components/teacher";
 import { Button } from "@/components/ui/Button";
 import { MathText } from "@/components/ui/MathText";
 import { ClipboardCheck, Loader2, Plus } from "lucide-react";
@@ -114,7 +113,6 @@ export default function TeacherAssessmentsPage({ onNavigate }: { onNavigate?: (p
 
   return (
     <div className="min-h-[calc(100vh-140px)] bg-slate-50/70">
-      <TeacherNav currentTab="assessments" onNavigate={go} />
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-start justify-between gap-3 mb-6">
           <div>

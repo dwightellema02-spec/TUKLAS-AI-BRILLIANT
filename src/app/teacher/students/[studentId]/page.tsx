@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth/auth-context";
-import { TeacherNav, StudentDetailView } from "@/components/teacher";
+import { StudentDetailView } from "@/components/teacher";
 import { TutorFlagsCard } from "@/components/teacher/TutorFlagsCard";
 import { Button } from "@/components/ui/Button";
 import { Loader2, ArrowLeft, RotateCcw } from "lucide-react";
@@ -51,7 +51,6 @@ export default function TeacherStudentDetailPage({
 
   return (
     <div className="min-h-[calc(100vh-140px)] bg-slate-50/70">
-      <TeacherNav currentTab="students" onNavigate={handleNav} />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {loading && (

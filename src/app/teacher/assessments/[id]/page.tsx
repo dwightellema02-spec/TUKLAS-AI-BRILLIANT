@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { authFetch } from "@/lib/auth/auth-context";
-import { TeacherNav } from "@/components/teacher";
 import { MathText } from "@/components/ui/MathText";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
@@ -32,7 +31,6 @@ export default function TeacherAssessmentResultsPage({ assessmentId, onNavigate 
   const pct = (x: number | null) => (x === null ? "–" : `${Math.round(x * 100)}%`);
   return (
     <div className="min-h-[calc(100vh-140px)] bg-slate-50/70">
-      <TeacherNav currentTab="assessments" onNavigate={go} />
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <button type="button" onClick={() => go("/teacher/assessments")} className="text-xs font-bold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1 mb-4"><ArrowLeft className="w-3.5 h-3.5" /> All assessments</button>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

@@ -82,3 +82,13 @@ input:focus-visible {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Drop-down lists on the teacher and administrator screens: one arrow style in every browser */
+.tuklas-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  padding-right: 34px;
+  text-overflow: ellipsis;
+}

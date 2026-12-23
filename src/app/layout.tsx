@@ -4,6 +4,7 @@ import { Footer } from "@/components/shared/Footer";
 import { PrivacyGate } from "@/components/privacy/PrivacyGate";
 import { ConnectionNotice } from "@/components/shared/ConnectionNotice";
 import { LearnerShell } from "@/components/shared/LearnerShell";
+import { StaffShell } from "@/components/shared/StaffShell";
 import { useAuth } from "@/lib/auth/auth-context";
 
 export interface RootLayoutProps {
@@ -18,7 +19,8 @@ export default function RootLayout({
   onNavigate,
 }: RootLayoutProps) {
   const { user } = useAuth();
-  // Signed-in learners get the learner layout (sidebar / bottom tabs) on their pages; everyone else keeps the top bar.
+  // Signed-in learners get the learner layout (sidebar / bottom tabs), teachers and administrators get theirs (one navy bar).
+  // The home page, the privacy notice and anyone not signed in keep the public top bar.
   const shared = currentPath.startsWith("/account");
   if (user?.role === "STUDENT" && (currentPath.startsWith("/student") || shared)) {
     return (
@@ -31,8 +33,20 @@ export default function RootLayout({
       </>
     );
   }
+  const staffPage = shared || /^\/(teacher|admin|student)(\/|$)/.test(currentPath); // a teacher may also open a learner page, for example a lesson
+  if ((user?.role === "TEACHER" || user?.role === "ADMIN") && staffPage) {
+    return (
+      <>
+        <StaffShell currentPath={currentPath} onNavigate={onNavigate} footer={<Footer onNavigate={onNavigate} compact />}>
+          {children}
+        </StaffShell>
+        <PrivacyGate />
+        <ConnectionNotice />
+      </>
+    );
+  }
   return (
-    <div className="min-h-screen flex flex-col bg-tuklas-canvas text-slate-900 selection:bg-teal-100 selection:text-teal-900">
+    <div className="min-h-screen flex flex-col bg-tuklas-canvas text-slate-900 selection:bg-blue-100 selection:text-blue-900">
       <Navbar currentPath={currentPath} onNavigate={onNavigate} />
       <main className="flex-1" id="main-content">
         {children}

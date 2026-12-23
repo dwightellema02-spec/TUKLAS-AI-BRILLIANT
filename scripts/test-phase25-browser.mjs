@@ -80,6 +80,7 @@ const results = await tp.getByTestId("roster-results").innerText();
 check(/Added/.test(results) && /No student account/.test(results), "teacher UI: roster result distinguishes added vs unknown email");
 check(await tp.getByRole("button", { name: /Remove Browser Student/ }).count() === 1, "teacher UI: enrolled student appears in the roster");
 
+await tp.getByRole("tab", { name: /Assignments/ }).click();
 await tp.getByRole("button", { name: "Create Assignment" }).click();
 await tp.getByLabel("Assignment Title").fill("Browser Assignment");
 await tp.getByRole("button", { name: "Publish Assignment" }).click();
@@ -120,6 +121,7 @@ check(await card2.getByText("Browser Assignment").count() >= 1, "student UI: joi
 await shot(s2.page, "student-join");
 
 // ---- Teacher turns the code off: the join stops working
+await tp.getByRole("tab", { name: /Roster/ }).click();
 await tp.getByRole("button", { name: "Turn code off" }).click();
 await tp.getByText(/The class code is off/).waitFor({ timeout: 10000 });
 const s3email = `s3${stamp}@school.test`;

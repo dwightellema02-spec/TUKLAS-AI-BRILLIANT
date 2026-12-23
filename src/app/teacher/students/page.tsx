@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth/auth-context";
-import { TeacherNav, StudentTable } from "@/components/teacher";
+import { StudentTable } from "@/components/teacher";
 import { Button } from "@/components/ui/Button";
 import { Users, ArrowLeft, Loader2, RotateCcw } from "lucide-react";
 import type { StudentListItemDTO } from "@/lib/teacher/teacher-types";
@@ -61,7 +61,6 @@ export default function TeacherStudentsPage({ onNavigate }: TeacherStudentsPageP
 
   return (
     <div className="min-h-[calc(100vh-140px)] bg-slate-50/70">
-      <TeacherNav currentTab="students" onNavigate={handleNav} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header Breadcrumb */}

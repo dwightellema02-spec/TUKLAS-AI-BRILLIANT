@@ -173,6 +173,7 @@ const ps = (await (await tctx.request.post(base + "/api/practice-sets", { data: 
 await tp.goto(base + "/teacher/classes");
 await tp.getByText("Grade 7 – Rizal").first().click();
 await tp.waitForURL(/\/teacher\/classes\//);
+await tp.getByRole("tab", { name: /Assignments/ }).click();
 await tp.getByRole("button", { name: /assignment/i }).first().click();
 await tp.locator("#assignment-title").fill("Warm-up " + run);
 await tp.locator("#assignment-practice").selectOption({ label: "Integers warm-up " + run });

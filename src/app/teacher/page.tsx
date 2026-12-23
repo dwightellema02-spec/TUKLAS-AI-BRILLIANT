@@ -3,7 +3,6 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { Button } from "@/components/ui/Button";
 import {
-  TeacherNav,
   TeacherQuickActions,
   TeacherStatsOverview,
   MasteryDistributionCard,
@@ -187,13 +186,6 @@ export default function TeacherPage({ onNavigate }: TeacherPageProps) {
 
   return (
     <div className="min-h-[calc(100vh-140px)] bg-slate-50/70">
-      {/* Subnavigation Bar */}
-      <TeacherNav
-        currentTab="dashboard"
-        onNavigate={handleNav}
-        onAskAI={() => setAiAssistantOpen(true)}
-      />
-
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         {/* Welcome Banner */}
         <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs mb-8">

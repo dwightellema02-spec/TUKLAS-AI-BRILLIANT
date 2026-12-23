@@ -1,113 +1,51 @@
-import React from "react";
-import { Award, BarChart3, Info } from "lucide-react";
+import React, { useState } from "react";
+import { ChartNoAxesColumn } from "lucide-react";
+import { Panel } from "@/components/ui/Panel";
+import { MASTERY_ORDER, MASTERY_STYLE } from "@/lib/mastery/mastery-style";
 import type { MasteryDistributionDTO } from "@/lib/teacher/teacher-types";
 
 export interface MasteryDistributionCardProps {
   distribution: MasteryDistributionDTO[];
+  className?: string;
+  /** Show this many skills first, with a button for the rest. */
+  first?: number;
 }
 
-export function MasteryDistributionCard({ distribution }: MasteryDistributionCardProps) {
+/** For each skill, how many learners are at each of the five mastery levels. */
+export function MasteryDistributionCard({ distribution, className = "", first }: MasteryDistributionCardProps) {
+  const [all, setAll] = useState(false);
+  const shown = first && !all ? distribution.slice(0, first) : distribution;
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs mb-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-slate-100">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-              Phase 10 Engine
-            </span>
-            <span className="text-xs text-slate-400">Classroom Aggregation</span>
-          </div>
-          <h2 className="text-base sm:text-lg font-black text-slate-900">
-            Class Skill Mastery Distribution
-          </h2>
-        </div>
-        <p className="text-xs text-slate-500 max-w-sm">
-          Shows mastery progression across verified evidence sources. No individual ranking or leaderboards.
-        </p>
+    <Panel icon={<ChartNoAxesColumn />} title="Class Skill Mastery" className={className}>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 -mt-1">
+        <p className="text-sm text-slate-600">Number of learners at each level, from their lessons, practice and tests. Learners are not ranked.</p>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-slate-700" aria-label="Colours">
+          {MASTERY_ORDER.map((l) => <li key={l} className="flex items-center gap-1.5"><span aria-hidden="true" className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: MASTERY_STYLE[l].color }} />{MASTERY_STYLE[l].label}</li>)}
+        </ul>
       </div>
-
-      <div className="divide-y divide-slate-100 pt-3">
-        {distribution.map((skillItem) => {
-          const total = Math.max(1, skillItem.totalEvaluated);
-          const { MASTERED, PROFICIENT, DEVELOPING, LEARNING, NOT_STARTED } = skillItem.counts;
-
-          const pMastered = Math.round((MASTERED / total) * 100);
-          const pProficient = Math.round((PROFICIENT / total) * 100);
-          const pDeveloping = Math.round((DEVELOPING / total) * 100);
-          const pLearning = Math.round((LEARNING / total) * 100);
-          const pNotStarted = Math.round((NOT_STARTED / total) * 100);
-
-          return (
-            <div key={skillItem.skillId} className="py-4 space-y-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span className="text-sm font-bold text-slate-900">
-                  {skillItem.skillTitle}
-                </span>
-
-                {/* Counts pill row */}
-                <div className="flex items-center gap-2 text-[11px] font-semibold flex-wrap">
-                  <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
-                    Mastered: {MASTERED}
-                  </span>
-                  <span className="text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                    Proficient: {PROFICIENT}
-                  </span>
-                  <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-100">
-                    Developing: {DEVELOPING}
-                  </span>
-                  <span className="text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-100">
-                    Learning: {LEARNING}
-                  </span>
-                  {NOT_STARTED > 0 && (
-                    <span className="text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
-                      Not Started: {NOT_STARTED}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Stacked Percentage Visual Bar */}
-              <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden flex shadow-2xs">
-                {pMastered > 0 && (
-                  <div
-                    style={{ width: `${pMastered}%` }}
-                    className="bg-emerald-500 h-full"
-                    title={`Mastered: ${MASTERED} (${pMastered}%)`}
-                  />
+      {distribution.length === 0 ? <p className="mt-4 text-sm text-slate-600">No skill has any learner work yet.</p> : (
+        <ul className="mt-4 grid gap-x-8 gap-y-4 lg:grid-cols-2">
+          {shown.map((skill) => {
+            const present = MASTERY_ORDER.filter((l) => skill.counts[l] > 0);
+            return (
+              <li key={skill.skillId} className="min-w-0">
+                <p className="text-[15px] font-medium text-tuklas-topbar leading-snug">{skill.skillTitle}</p>
+                {present.length === 0 ? <p className="mt-1 text-sm text-slate-600">No learner has started this skill.</p> : (
+                  <>
+                    <div aria-hidden="true" className="mt-1.5 h-3.5 flex gap-0.5 rounded-full overflow-hidden bg-white">
+                      {present.map((l) => <span key={l} title={`${MASTERY_STYLE[l].label}: ${skill.counts[l]} of ${skill.totalEvaluated} learners`} style={{ flexGrow: skill.counts[l], flexBasis: 0, backgroundColor: MASTERY_STYLE[l].color }} />)}
+                    </div>
+                    <p className="mt-1 text-[13px] text-slate-600">{present.map((l) => `${MASTERY_STYLE[l].label} ${skill.counts[l]}`).join(" • ")}</p>
+                  </>
                 )}
-                {pProficient > 0 && (
-                  <div
-                    style={{ width: `${pProficient}%` }}
-                    className="bg-blue-500 h-full"
-                    title={`Proficient: ${PROFICIENT} (${pProficient}%)`}
-                  />
-                )}
-                {pDeveloping > 0 && (
-                  <div
-                    style={{ width: `${pDeveloping}%` }}
-                    className="bg-amber-400 h-full"
-                    title={`Developing: ${DEVELOPING} (${pDeveloping}%)`}
-                  />
-                )}
-                {pLearning > 0 && (
-                  <div
-                    style={{ width: `${pLearning}%` }}
-                    className="bg-purple-400 h-full"
-                    title={`Learning: ${LEARNING} (${pLearning}%)`}
-                  />
-                )}
-                {pNotStarted > 0 && (
-                  <div
-                    style={{ width: `${pNotStarted}%` }}
-                    className="bg-slate-200 h-full"
-                    title={`Not Started: ${NOT_STARTED} (${pNotStarted}%)`}
-                  />
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {first && distribution.length > first && (
+        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-4 text-sm font-semibold text-tuklas-accent-blue hover:underline py-1">{all ? "Show fewer skills" : `Show all ${distribution.length} skills`}</button>
+      )}
+    </Panel>
   );
 }
