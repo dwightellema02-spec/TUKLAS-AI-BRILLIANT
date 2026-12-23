@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { BookOpen, Eye, EyeOff, CheckCircle } from "lucide-react";
+import { Eye, EyeOff, CheckCircle2, ListChecks } from "lucide-react";
 import { MathText } from "@/components/ui/MathText";
 import { Button } from "@/components/ui/Button";
+import { SectionHeading } from "../SectionHeading";
 
 export interface ExampleBlockProps {
   title?: string;
@@ -46,84 +47,50 @@ export function ExampleBlock({ title, content, metadata }: ExampleBlockProps) {
 
   return (
     <div className="space-y-4">
-      {title && (
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
-            <BookOpen className="w-4 h-4" />
-          </div>
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            {title}
-          </h2>
+      {title && <SectionHeading icon={<ListChecks />} title={title} />}
+
+      <div className="rounded-xl bg-[#F5F8FF] border border-[#D9E2F5] px-4 sm:px-5 py-4">
+        <h3 className="text-sm font-bold text-tuklas-primary mb-1">Problem</h3>
+        <div className="text-base sm:text-[17px] font-medium">
+          <MathText content={problem || content} className="text-tuklas-topbar" />
+        </div>
+      </div>
+
+      {steps.length > 0 && (
+        <div>
+          <h3 className="text-sm font-bold text-tuklas-primary mb-2.5">Step by step</h3>
+          <ol className="space-y-3">
+            {steps.map((step, idx) => (
+              <li key={idx} className="flex items-start gap-3 text-[15px] sm:text-base">
+                <span aria-hidden="true" className="w-7 h-7 rounded-full bg-[#E1EBFE] text-tuklas-primary font-bold text-sm flex items-center justify-center shrink-0">{idx + 1}</span>
+                <div className="flex-1 min-w-0 pt-0.5">
+                  <MathText content={step.replace(/^(?:Step\s*\d+:|•|\*|-)\s*/i, "")} />
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs divide-y divide-slate-100">
-        {/* 1. Problem Statement */}
-        <div className="p-5 sm:p-6 bg-slate-50/60">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 block mb-2">
-            Worked Example Problem
-          </span>
-          <div className="text-base sm:text-lg font-medium text-slate-900 leading-relaxed">
-            <MathText content={problem || content} />
+      {answer && (
+        <div className="rounded-xl border border-[#D9E2F5] px-4 sm:px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[15px] text-slate-600">Work through the steps first, then check the answer.</p>
+            <Button variant="outline" onClick={() => setShowAnswer(!showAnswer)} aria-expanded={showAnswer}>
+              {showAnswer ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              <span>{showAnswer ? "Hide Answer" : "Reveal Answer"}</span>
+            </Button>
           </div>
+          {showAnswer && (
+            <div className="mt-3 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-start gap-3">
+              <CheckCircle2 aria-hidden="true" className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="font-semibold text-base sm:text-[17px] min-w-0">
+                <MathText content={answer} className="text-tuklas-topbar" />
+              </div>
+            </div>
+          )}
         </div>
-
-        {/* 2. Step-by-Step Guidance */}
-        {steps.length > 0 && (
-          <div className="p-5 sm:p-6 space-y-3">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-              Step-by-Step Solution
-            </span>
-            <div className="space-y-3">
-              {steps.map((step, idx) => (
-                <div key={idx} className="flex items-start gap-3 text-sm text-slate-700">
-                  <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                    {idx + 1}
-                  </span>
-                  <div className="flex-1">
-                    <MathText content={step.replace(/^(?:Step\s*\d+:|•|\*|-)\s*/i, "")} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* 3. Progressive Reveal Answer */}
-        {answer && (
-          <div className="p-5 sm:p-6 bg-teal-50/30">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800 block">
-                  Final Result
-                </span>
-                <p className="text-xs text-slate-500">
-                  Verify your answer after working through the steps.
-                </p>
-              </div>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowAnswer(!showAnswer)}
-                className="gap-2 text-xs self-start sm:self-auto border-teal-300 text-teal-800 hover:bg-teal-50"
-              >
-                {showAnswer ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                <span>{showAnswer ? "Hide Answer" : "Reveal Answer"}</span>
-              </Button>
-            </div>
-
-            {showAnswer && (
-              <div className="mt-4 p-4 rounded-xl bg-white border border-teal-200 text-slate-900 shadow-2xs animate-in fade-in slide-in-from-top-1 duration-200 flex items-start gap-3">
-                <CheckCircle className="w-5 h-5 text-teal-600 shrink-0 mt-0.5" />
-                <div className="font-semibold text-base sm:text-lg">
-                  <MathText content={answer} />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

@@ -9,29 +9,22 @@ export interface SummaryBlockProps {
 
 export function SummaryBlock({ title, content }: SummaryBlockProps) {
   return (
-    <div className="rounded-2xl border border-slate-900 bg-slate-900 text-white p-6 sm:p-8 shadow-md space-y-5">
+    <div className="rounded-xl bg-tuklas-sidebar text-white p-5 sm:p-6 space-y-4">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-teal-500 text-slate-950 flex items-center justify-center shrink-0 shadow-xs">
-          <Award className="w-5 h-5 font-bold" />
-        </div>
+        <Award aria-hidden="true" className="w-7 h-7 text-tuklas-gold shrink-0" />
         <div>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-teal-400 block">
-            Lesson Recap & Key Takeaways
-          </span>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
-            {title || "What You Learned"}
-          </h2>
+          <p className="text-sm text-blue-200">Lesson recap</p>
+          <h2 className="text-lg sm:text-[21px] font-bold leading-snug">{title || "What You Learned"}</h2>
         </div>
       </div>
-
-      <div className="text-sm sm:text-base leading-relaxed text-slate-200">
-        <MathText content={content} />
+      {/* Bold words and bullets are dark in MathText because it is made for white cards. */}
+      <div className="text-base [&_strong]:text-white! [&_.text-blue-500]:text-tuklas-gold!">
+        <MathText content={content} className="text-blue-50!" />
       </div>
-
-      <div className="pt-3 border-t border-slate-800 flex items-center gap-2 text-xs text-teal-300">
-        <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" />
-        <span>You have reached the end of the conceptual learning sections!</span>
-      </div>
+      <p className="pt-3 border-t border-white/15 flex items-center gap-2 text-sm text-blue-100">
+        <CheckCircle2 aria-hidden="true" className="w-4 h-4 text-tuklas-gold shrink-0" />
+        You have reached the end of the lesson sections.
+      </p>
     </div>
   );
 }

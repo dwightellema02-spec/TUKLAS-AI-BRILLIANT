@@ -49,6 +49,7 @@ async function signIn(page, email, password, { register = false, name = "" } = {
   await card.locator("input[type=password]").fill(password);
   await card.locator("button[type=submit]").first().click();
   await card.waitFor({ state: "detached", timeout: 15000 });
+  await page.waitForLoadState("load"); // signing in loads the person's own page; leaving before it is loaded would cancel that load
 }
 
 // -------- 0. the admin makes the teacher (production practice), and the teacher's questions
@@ -153,7 +154,7 @@ check(/\/student\/lessons\//.test(sp.url()), `a lesson opens (${new URL(sp.url()
 await sp.getByRole("button", { name: "AI Tutor" }).first().click();
 await sp.getByRole("heading", { name: "Tuklas AI Tutor" }).waitFor({ timeout: 20000 });
 await sp.waitForFunction(() => document.querySelectorAll("[class*='rounded-bl']").length >= 1, null, { timeout: 20000 });
-const box = sp.getByPlaceholder(/Ask a question/);
+const box = sp.getByLabel("Message to the tutor");
 await box.fill("what is negative five plus three");
 await box.press("Enter");
 await sp.waitForFunction(() => document.querySelectorAll("[class*='rounded-bl']").length >= 2, null, { timeout: 20000 });

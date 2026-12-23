@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { StudentInsightCard } from "@/components/insights/StudentInsightCard";
 import { AdaptiveRecommendationCard } from "@/components/adaptive/AdaptiveRecommendationCard";
 import { AITutorPanel } from "@/components/ai/AITutorPanel";
+import { useOpenTutor } from "@/lib/ai/open-tutor";
 import { MasteryBadge } from "@/components/mastery/MasteryBadge";
 import { MasteryDetailModal } from "@/components/mastery/MasteryDetailModal";
 import type { AdaptiveRecommendationDTO } from "@/lib/adaptive/adaptive-types";
@@ -150,6 +151,17 @@ export default function StudentLearningPathPage({ onNavigate }: StudentLearningP
   useEffect(() => {
     fetchLearningPath();
   }, [user]);
+
+  // "AI Tutor" in the menu opens the tutor of this page, about the lesson the learner is on
+  useOpenTutor(
+    user && !loading
+      ? () => {
+          const now = pathData?.continueLearning || pathData?.nextRecommended;
+          setTutorContext({ lessonId: now?.lessonId, lessonTitle: now?.title });
+          setIsTutorOpen(true);
+        }
+      : null
+  );
 
   const handleLessonClick = (node: any) => {
     if (node.state === "LOCKED") {

@@ -30,6 +30,10 @@ export interface ContentBlockRendererProps {
   previousAttempt?: { answer: string; isCorrect: boolean; feedback?: string };
   onNavigate?: (path: string) => void;
   readOnly?: boolean;
+  /** For a question: its place among the questions of the lesson ("Checkpoint Quiz #2"). */
+  quizNumber?: number;
+  /** For a question: opens the tutor with a hint. */
+  onAskHint?: () => void;
 }
 
 export function ContentBlockRenderer({
@@ -41,6 +45,8 @@ export function ContentBlockRenderer({
   previousAttempt,
   onNavigate,
   readOnly = false,
+  quizNumber,
+  onAskHint,
 }: ContentBlockRendererProps) {
   switch (block.type) {
     case "TEXT":
@@ -66,6 +72,8 @@ export function ContentBlockRenderer({
           onSubmitAnswer={onSubmitAnswer}
           previousAttempt={previousAttempt}
           readOnly={readOnly}
+          quizNumber={quizNumber}
+          onAskHint={onAskHint}
         />
       );
 
@@ -94,6 +102,8 @@ export function ContentBlockRenderer({
           onSubmitAnswer={onSubmitAnswer}
           previousAttempt={previousAttempt}
           readOnly={readOnly}
+          quizNumber={quizNumber}
+          onAskHint={onAskHint}
         />
       );
 
@@ -106,6 +116,7 @@ export function ContentBlockRenderer({
           onComplete={onComplete}
           onNavigate={onNavigate}
           readOnly={readOnly}
+          lessonId={block.lessonId}
         />
       );
 
@@ -114,7 +125,7 @@ export function ContentBlockRenderer({
 
     default:
       return (
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
+        <div className="p-4 rounded-xl bg-[#F7F9FF] border border-[#D9E2F5] text-sm text-slate-500">
           Unsupported block type: {block.type}
         </div>
       );

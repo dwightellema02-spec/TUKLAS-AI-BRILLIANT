@@ -18,7 +18,7 @@ import { getData } from "@/lib/api/get-data";
 import { findPracticeSetId } from "@/lib/practice/find-practice";
 import { StudentClassesCard } from "@/components/classroom/StudentClassesCard";
 import { AITutorPanel } from "@/components/ai/AITutorPanel";
-import { OPEN_TUTOR_EVENT } from "@/components/shared/LearnerShell";
+import { useOpenTutor } from "@/lib/ai/open-tutor";
 import type { StudentDashboardDataDTO } from "@/lib/dashboard/student-dashboard-types";
 import type { AdaptiveRecommendationDTO } from "@/lib/adaptive/adaptive-types";
 import { GraduationCap, Lock, RotateCcw, Loader2 } from "lucide-react";
@@ -168,12 +168,8 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
     setAiTutorOpen(true);
   };
 
-  // The learner layout's "AI Tutor" buttons ask the dashboard to open its tutor panel.
-  useEffect(() => {
-    const open = () => handleOpenGeneralChat();
-    window.addEventListener(OPEN_TUTOR_EVENT, open);
-    return () => window.removeEventListener(OPEN_TUTOR_EVENT, open);
-  });
+  // The learner layout's "AI Tutor" buttons open this page's tutor once the page has loaded.
+  useOpenTutor(user && !loading && !authLoading ? handleOpenGeneralChat : null);
 
   // 1. Unauthenticated Gate
   if (!authLoading && !user) {

@@ -22,14 +22,14 @@ import { SearchBox, SearchEntry } from "@/components/shared/shell/SearchBox";
 import { PAGE_BAR_SLOT } from "@/components/shared/shell/PageBar";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getData } from "@/lib/api/get-data";
+import { openPageTutor } from "@/lib/ai/open-tutor";
+import { TutorRobot } from "@/components/ai/TutorRobot";
 
 /**
  * Learner layout (layout only): navy sidebar and top bar on a computer; navy header, menu and a bottom tab bar on a phone.
- * The bell and the search box only read lists the learner can already open. "AI Tutor" asks the dashboard to open its
- * tutor panel through a window event.
+ * The bell and the search box only read lists the learner can already open. "AI Tutor" opens the tutor of the page that
+ * is showing; a page without one leads to the dashboard's tutor.
  */
-
-export const OPEN_TUTOR_EVENT = "tuklas:open-tutor";
 
 type Icon = React.ComponentType<{ className?: string }>;
 interface NavItem {
@@ -113,6 +113,7 @@ export function LearnerShell({
 
   const go = (path: string) => (onNavigate ? onNavigate(path) : (window.location.pathname = path));
   const onDashboard = currentPath === "/student" || currentPath === "/student/";
+  const inActivity = /^\/student\/(lessons|practice)\/./.test(currentPath);
 
   // What is waiting for this learner: assessments not finished yet and class assignments not done yet.
   useEffect(() => {
@@ -130,11 +131,17 @@ export function LearnerShell({
 
   useEffect(() => { setSearchOpen(false); }, [currentPath]);
 
+  const openTutor = () => {
+    if (openPageTutor()) return;
+    go("/student");
+    // The dashboard answers once it has loaded.
+    let tries = 0;
+    const timer = window.setInterval(() => { if (openPageTutor() || ++tries > 25) window.clearInterval(timer); }, 300);
+  };
   const activate = (item: NavItem) => {
     setDrawerOpen(false);
-    if (item.path) return go(item.path);
-    if (!onDashboard) go("/student");
-    window.setTimeout(() => window.dispatchEvent(new Event(OPEN_TUTOR_EVENT)), onDashboard ? 0 : 1200);
+    if (item.path) go(item.path);
+    else openTutor();
   };
 
   const bellItems: BellItem[] = waiting.map(({ path, ...w }) => ({ ...w, onOpen: () => go(path) }));
@@ -171,7 +178,7 @@ export function LearnerShell({
         <img src="/images/sidebar-school-bg.png" alt="Mathematics for a Brighter Future" className="w-full h-[301px] [@media(max-height:809px)]:h-[150px] object-cover object-bottom shrink-0" />
       </aside>
 
-      <div className="lg:pl-[225px] pb-20 lg:pb-0">
+      <div className={`lg:pl-[225px] ${inActivity ? "pb-32" : "pb-20"} lg:pb-0`}>
         {/* Computer: top bar. A page may put its own title here (PageBar); if it does not, the search box is shown. On a phone only the page's title strip is shown. */}
         <div className="group/bar relative lg:sticky lg:top-0 z-30 flex items-center gap-6 px-4 lg:px-6 xl:px-7 lg:h-[84px] bg-white lg:border-b border-[#DCE3F3] has-[#learner-page-bar:empty]:border-transparent has-[#learner-page-bar:empty]:bg-tuklas-canvas/95 has-[#learner-page-bar:empty]:backdrop-blur max-lg:mt-14 max-lg:-mb-14">
           <div id={PAGE_BAR_SLOT} className="peer flex-1 min-w-0 py-3 lg:py-0 empty:hidden" />
@@ -261,18 +268,22 @@ export function LearnerShell({
         })}
       </nav>
 
-      {/* Phone: tutor button on the dashboard */}
-      {onDashboard && (
+      {/* Phone: tutor button on the dashboard, and a smaller one in a lesson or practice set */}
+      {(onDashboard || inActivity) && (
         <button
           type="button"
-          onClick={() => window.dispatchEvent(new Event(OPEN_TUTOR_EVENT))}
-          className="lg:hidden fixed right-3 bottom-[76px] z-30 flex items-center gap-2 bg-tuklas-primary text-white rounded-full pl-2 pr-4 py-1.5 shadow-lg"
+          onClick={openTutor}
+          className={`lg:hidden fixed right-3 bottom-[76px] z-30 flex items-center gap-2 bg-tuklas-primary text-white rounded-full shadow-lg ${onDashboard ? "pl-2.5 pr-4 py-1.5" : "pl-2.5 pr-3.5 py-1"}`}
         >
-          <img src="/images/tuklas-ai-robot.png" alt="" aria-hidden="true" className="w-9 h-9 object-contain" />
-          <span className="text-left leading-tight">
-            <span className="block text-[12.5px] font-semibold">Need Help? Ask Tuklas AI Tutor</span>
-            <span className="block text-[11px] text-blue-100">Chat Now →</span>
-          </span>
+          <TutorRobot className={onDashboard ? "h-9 w-auto" : "h-8 w-auto"} />
+          {onDashboard ? (
+            <span className="text-left leading-tight">
+              <span className="block text-[12.5px] font-semibold">Need Help? Ask Tuklas AI Tutor</span>
+              <span className="block text-[11px] text-blue-100">Chat Now →</span>
+            </span>
+          ) : (
+            <span className="text-[13px] font-semibold">Ask AI Tutor</span>
+          )}
         </button>
       )}
     </div>

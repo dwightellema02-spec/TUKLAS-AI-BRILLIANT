@@ -37,15 +37,16 @@ export function VideoBlock({ title, content, metadata }: VideoBlockProps) {
           title={title || "Mathisipan Concept Video"}
           channelName={channelName}
           description={content && !content.includes("http") ? content : undefined}
+          bare
         />
       ) : (
-        <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-xs text-slate-500">
+        <div className="p-8 text-center bg-[#F7F9FF] rounded-xl border border-dashed border-[#C9D3EA] text-sm text-slate-500">
           No video attached yet.
         </div>
       )}
 
       {content && !content.includes("http") && !youtubeId && (
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-600">
+        <div className="p-4 rounded-xl bg-[#F7F9FF] border border-[#D9E2F5] text-base">
           <MathText content={content} />
         </div>
       )}

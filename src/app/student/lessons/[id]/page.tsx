@@ -1,30 +1,39 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, ReactNode } from "react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Lock,
-  List,
-  Clock,
-  Sparkles,
-  Award,
-  ChevronLeft,
-  ChevronRight,
-  BookOpen,
-  Layout,
-  Layers,
-} from "lucide-react";
+import { PageState } from "@/components/ui/PageState";
+import { ArrowRight, Award, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, List, Lock } from "lucide-react";
 import { ContentBlockRenderer, LessonContentBlockData } from "@/components/lesson/ContentBlockRenderer";
+import { LessonBar } from "@/components/lesson/LessonBar";
+import { LessonOutline } from "@/components/lesson/LessonOutline";
 import { AITutorPanel } from "@/components/ai/AITutorPanel";
-import { AITutorHintButton } from "@/components/ai/AITutorHintButton";
 import { YouTubeVideo } from "@/components/video/YouTubeVideo";
+import { useOpenTutor } from "@/lib/ai/open-tutor";
+import { lessonDay, shortLessonTitle } from "@/lib/lessons/lesson-title";
+import { isQuestion, sectionType } from "@/lib/lessons/section-types";
 
 export interface StudentLessonPageProps {
   lessonId: string;
   onNavigate?: (path: string) => void;
+}
+
+const CARD = "bg-white rounded-2xl border border-[#D9E2F5] shadow-card min-w-0";
+
+/** The question to show under a section that is not a question itself: the next one, else the first one still open, else the last. */
+function questionAfter(blocks: LessonContentBlockData[], active: number, attempts: Record<string, any>): number {
+  const all = blocks.map((b, i) => (isQuestion(b.type) ? i : -1)).filter((i) => i >= 0);
+  return all.find((i) => i > active) ?? all.find((i) => !attempts[blocks[i].id]?.isCorrect) ?? all[all.length - 1] ?? -1;
+}
+
+/** The words of a question section, to show the tutor which question a hint is for. */
+function questionText(block: LessonContentBlockData): string {
+  try { return JSON.parse(block.metadata || "{}").question || block.content; } catch { return block.content; }
+}
+
+/** Keeps the question that was picked while the learner stays on a section, so the feedback on an answer stays in view. */
+function Kept({ pick, children }: { key?: React.Key; pick: () => number; children: (index: number) => ReactNode }) {
+  const [index] = useState(pick);
+  return <>{children(index)}</>;
 }
 
 export default function StudentLessonPage({ lessonId, onNavigate }: StudentLessonPageProps) {
@@ -42,6 +51,7 @@ export default function StudentLessonPage({ lessonId, onNavigate }: StudentLesso
   const [showOutline, setShowOutline] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<"step" | "scroll">("step");
   const [isAITutorOpen, setIsAITutorOpen] = useState<boolean>(false);
+  const [tutorRequest, setTutorRequest] = useState<{ id: number; ask?: string } | null>(null);
 
   const handleNav = (path: string) => {
     if (onNavigate) onNavigate(path);
@@ -195,7 +205,8 @@ export default function StudentLessonPage({ lessonId, onNavigate }: StudentLesso
     setActiveSectionIndex(index);
     syncSession(index, completedBlockIds);
     setShowOutline(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (viewMode === "scroll") document.getElementById(`section-${index}`)?.scrollIntoView({ behavior: "smooth" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const [completeError, setCompleteError] = useState<string | null>(null);
@@ -231,412 +242,281 @@ export default function StudentLessonPage({ lessonId, onNavigate }: StudentLesso
   const completedCount = completedBlockIds.length;
   const progressPercent = totalBlocks > 0 ? Math.min(100, Math.round((completedCount / totalBlocks) * 100)) : 0;
 
+  /** Opens the tutor: beside the lesson on a wide screen, over it on a smaller one. `ask` is sent for the learner. */
+  const openTutor = (ask?: string) => {
+    setIsAITutorOpen(true);
+    setTutorRequest({ id: Date.now(), ask });
+  };
+  useOpenTutor(lesson && !loading && !error ? () => openTutor() : null);
+
   if (loading) {
-    return (
-      <div className="py-24 text-center text-xs text-slate-400">
-        Loading interactive lesson and resuming position...
-      </div>
-    );
+    return <PageState loading title="Opening your lesson" text="Getting the sections and the place where you stopped." />;
   }
 
   // Gated: Locked lesson
   if (access && !access.allowed) {
     return (
-      <div className="py-16 max-w-md mx-auto px-4 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 border border-amber-200 shadow-xs">
-          <Lock className="w-8 h-8" />
-        </div>
-        <Badge variant="outline" className="mb-2 text-slate-500 text-xs">
-          Prerequisite Required
-        </Badge>
-        <h1 className="text-2xl font-bold text-slate-900 mb-2">Lesson Locked</h1>
-        <p className="text-xs sm:text-sm text-slate-600 mb-6 leading-relaxed">
-          {access.reason || "Complete the required previous lesson and prerequisite skills first before advancing."}
-        </p>
-
-        <div className="space-y-3">
-          <Button variant="primary" fullWidth onClick={() => handleNav("/student/learning-path")}>
-            <span>View Learning Path Roadmap</span>
-          </Button>
-          <Button variant="ghost" fullWidth onClick={() => handleNav("/student")}>
-            Return to Dashboard
-          </Button>
-        </div>
-      </div>
+      <PageState
+        icon={<Lock />}
+        title="Lesson Locked"
+        text={access.reason || "Complete the required previous lesson and prerequisite skills first before advancing."}
+        action={
+          <>
+            <Button variant="primary" onClick={() => handleNav("/student/learning-path")}>View Learning Path Roadmap</Button>
+            <Button variant="ghost" onClick={() => handleNav("/student")}>Return to Dashboard</Button>
+          </>
+        }
+      />
     );
   }
 
   if (error || !lesson) {
     return (
-      <div className="py-16 max-w-md mx-auto px-4 text-center">
-        <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4">
-          <Lock className="w-7 h-7" />
-        </div>
-        <h1 className="text-xl font-bold text-slate-900 mb-2">Lesson Unavailable</h1>
-        <p className="text-xs sm:text-sm text-slate-600 mb-6 leading-relaxed">
-          {error || "This lesson has not been published yet or is undergoing curriculum review."}
-        </p>
-        <Button variant="primary" onClick={() => handleNav("/student/learning-path")}>
-          Return to Learning Path
-        </Button>
-      </div>
+      <PageState
+        icon={<BookOpen />}
+        title="Lesson Unavailable"
+        text={error || "This lesson has not been published yet or is undergoing curriculum review."}
+        action={<Button variant="primary" onClick={() => handleNav("/student/learning-path")}>Return to Learning Path</Button>}
+      />
     );
   }
 
-  return (
-    <div className="min-h-[calc(100vh-140px)] bg-slate-50 flex flex-col">
-      {/* Sticky Progress & Header Bar */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 shadow-2xs">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
-          {/* Back & Title */}
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => handleNav("/student/learning-path")}
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
-              title="Return to Learning Path"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700 block truncate">
-                {lesson.unit?.title || "Grade 7 Mathematics"}
-              </span>
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                {lesson.title}
-              </h1>
-            </div>
-          </div>
+  const lessonNumber: number | undefined = access?.node?.sequenceOrder;
+  const heading = `${lessonNumber ? `Lesson ${lessonNumber}: ` : ""}${shortLessonTitle(lesson.title)}`;
+  const unit = [lesson.unit?.term?.termNumber && `Term ${lesson.unit.term.termNumber}`, lesson.unit?.sequenceOrder && `Unit ${lesson.unit.sequenceOrder}`].filter(Boolean).join(", ");
+  const kind = sectionType(currentBlock?.type ?? "");
+  const lastSection = activeSectionIndex >= totalBlocks - 1;
 
-          {/* Progress Gauge & Controls */}
-          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-            {/* View Mode Toggle */}
-            <div className="hidden sm:flex items-center p-1 bg-slate-100 rounded-lg text-xs">
-              <button
-                type="button"
-                onClick={() => setViewMode("step")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  viewMode === "step" ? "bg-white text-slate-900 shadow-2xs font-semibold" : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                Step-by-Step
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("scroll")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  viewMode === "scroll" ? "bg-white text-slate-900 shadow-2xs font-semibold" : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                Full View
-              </button>
-            </div>
+  const quizNumbers = new Map(blocks.filter((b) => isQuestion(b.type)).map((b, i) => [b.id, i + 1]));
+  const renderBlock = (block: LessonContentBlockData) => (
+    <ContentBlockRenderer
+      key={block.id}
+      block={block}
+      isCompleted={completedBlockIds.includes(block.id)}
+      onComplete={() => markBlockComplete(block.id)}
+      onSubmitAnswer={handleSubmitAnswer}
+      previousAttempt={attemptsMap[block.id]}
+      onNavigate={handleNav}
+      quizNumber={quizNumbers.get(block.id)}
+      onAskHint={() => openTutor(`Can you give me a hint for this question? ${questionText(block)}`)}
+    />
+  );
 
-            {/* Outline Button */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowOutline(!showOutline)}
-              className="text-xs gap-1.5"
-            >
-              <List className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Outline</span>
-              <span className="text-slate-400 font-normal">
-                ({activeSectionIndex + 1}/{totalBlocks})
-              </span>
+  // Attached Mathisipan Educational Video Resource (left out when the open section already plays the same video)
+  const attachedVideo = lesson?.resources?.find((r: any) => r.type === "YOUTUBE") || (lesson?.videoUrl ? { youtubeId: lesson.videoUrl, title: lesson.title, url: lesson.videoUrl } : null);
+  const playsHere = viewMode === "step" && currentBlock?.type === "VIDEO" && !!attachedVideo?.youtubeId && `${currentBlock.metadata ?? ""}${currentBlock.content}`.includes(attachedVideo.youtubeId);
+  const videoCard = attachedVideo && !playsHere && (
+    <YouTubeVideo
+      videoId={attachedVideo.youtubeId}
+      url={attachedVideo.url}
+      title={attachedVideo.title || `${lesson.title} - Mathisipan Concept Video`}
+      heading={`Mathisipan Video${lessonNumber ? ` • Lesson ${lessonNumber}` : ""}`}
+      description={attachedVideo.notes}
+      onVideoOpened={() => {
+        fetch(`/api/student/lessons/${lessonId}/video-event`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ videoId: attachedVideo.youtubeId || attachedVideo.url }),
+        }).catch(console.warn);
+      }}
+    />
+  );
+
+  const doneTag = (
+    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#15803D] whitespace-nowrap">
+      <CheckCircle2 aria-hidden="true" className="w-4 h-4" />
+      Completed
+    </span>
+  );
+
+  // The open section, with the buttons that move through the lesson
+  const sectionCard = currentBlock ? (
+    <section className={`${CARD} flex flex-col`} aria-label={`Section ${activeSectionIndex + 1} of ${totalBlocks}`}>
+      <div className="flex-1 p-4 sm:p-6">{renderBlock(currentBlock)}</div>
+      <div className="border-t border-[#E8EEFB] px-4 sm:px-6 py-3.5 space-y-3">
+        {completeError && <p role="alert" className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3">{completeError}</p>}
+        <div className="flex items-center justify-between gap-3">
+          <Button variant="outline" disabled={activeSectionIndex === 0} onClick={handlePrevSection} className="min-h-[44px]">
+            <ChevronLeft className="w-4 h-4" />
+            <span>Previous</span>
+          </Button>
+          {lastSection ? (
+            <Button variant="primary" onClick={handleCompleteLesson} className="min-h-[44px] px-5! font-semibold!">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{isCompleted ? "Finish & Return" : "Complete Lesson"}</span>
             </Button>
-
-            {/* AI Tutor Button */}
-            <AITutorHintButton
-              onClick={() => setIsAITutorOpen(true)}
-              label="AI Tutor"
-            />
-
-            {/* Percentage Badge */}
-            <div className="hidden md:flex items-center gap-2">
-              <div className="w-24 bg-slate-200 rounded-full h-2 overflow-hidden">
-                <div
-                  className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-              <span className="text-xs font-bold text-slate-700 w-9 text-right tabular-nums">
-                {progressPercent}%
-              </span>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <div className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col md:flex-row gap-8">
-        {/* Main Lesson Stage */}
-        <main className="flex-1 min-w-0">
-          {/* Attached Mathisipan Educational Video Resource */}
-          {(() => {
-            const attachedVideo = lesson?.resources?.find((r: any) => r.type === "YOUTUBE") || (lesson?.videoUrl ? { youtubeId: lesson.videoUrl, title: lesson.title, url: lesson.videoUrl } : null);
-            if (!attachedVideo) return null;
-            return (
-              <div className="mb-6">
-                <YouTubeVideo
-                  videoId={attachedVideo.youtubeId}
-                  url={attachedVideo.url}
-                  title={attachedVideo.title || `${lesson.title} - Mathisipan Concept Video`}
-                  description={attachedVideo.notes}
-                  onVideoOpened={() => {
-                    fetch(`/api/student/lessons/${lessonId}/video-event`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ videoId: attachedVideo.youtubeId || attachedVideo.url }),
-                    }).catch(console.warn);
-                  }}
-                />
-              </div>
-            );
-          })()}
-
-          {viewMode === "step" ? (
-            /* STEP-BY-STEP GUIDED VIEW */
-            <div className="space-y-6">
-              {/* Section Card */}
-              {currentBlock ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-10 shadow-xs space-y-6">
-                  {/* Section Breadcrumb Indicator */}
-                  <div className="flex items-center justify-between pb-4 border-b border-slate-100 text-xs text-slate-400">
-                    <span className="font-semibold uppercase tracking-wider text-[11px] text-teal-800">
-                      Section {activeSectionIndex + 1} of {totalBlocks} • {currentBlock.type}
-                    </span>
-                    {completedBlockIds.includes(currentBlock.id) && (
-                      <span className="flex items-center gap-1 text-emerald-600 font-semibold text-[11px]">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Completed</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Render Current Content Block */}
-                  <div className="pt-2">
-                    <ContentBlockRenderer
-                      block={currentBlock}
-                      isCompleted={completedBlockIds.includes(currentBlock.id)}
-                      onComplete={() => markBlockComplete(currentBlock.id)}
-                      onSubmitAnswer={handleSubmitAnswer}
-                      previousAttempt={attemptsMap[currentBlock.id]}
-                      onNavigate={handleNav}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 text-xs text-slate-400">
-                  No sections in this lesson.
-                </div>
-              )}
-
-              {/* Bottom Navigation Control Bar */}
-              <div className="flex items-center justify-between gap-3 pt-2">
-                <Button
-                  variant="outline"
-                  disabled={activeSectionIndex === 0}
-                  onClick={handlePrevSection}
-                  className="gap-2 min-h-[44px] px-5"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>Previous</span>
-                </Button>
-
-                {completeError && <p role="alert" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3">{completeError}</p>}
-                <div className="flex items-center gap-2">
-                  {activeSectionIndex === totalBlocks - 1 ? (
-                    <Button
-                      variant="primary"
-                      onClick={handleCompleteLesson}
-                      className="gap-2 min-h-[44px] px-6 bg-emerald-600 hover:bg-emerald-700"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{isCompleted ? "Finish & Return" : "Complete Lesson"}</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      onClick={handleNextSection}
-                      className="gap-2 min-h-[44px] px-6"
-                    >
-                      <span>Next Section</span>
-                      <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
           ) : (
-            /* CONTINUOUS SCROLL VIEW */
-            <div className="space-y-8">
-              {blocks.map((block, idx) => (
-                <div
-                  key={block.id}
-                  id={`section-${idx}`}
-                  className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-10 shadow-xs space-y-4"
-                >
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 text-xs text-slate-400">
-                    <span className="font-semibold uppercase tracking-wider text-[11px] text-teal-800">
-                      Section {idx + 1} • {block.type}
-                    </span>
-                    {completedBlockIds.includes(block.id) && (
-                      <span className="flex items-center gap-1 text-emerald-600 font-semibold text-[11px]">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Completed</span>
-                      </span>
-                    )}
+            <Button variant="primary" onClick={handleNextSection} className="min-h-[44px] px-5! font-semibold!">
+              <span>Next Section</span>
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+    </section>
+  ) : (
+    <p className={`${CARD} p-10 text-center text-[15px] text-slate-500`}>No sections in this lesson.</p>
+  );
+
+  const finishedCard = isCompleted && (
+    <section className={`${CARD} p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4`}>
+      <div className="flex items-center gap-4 min-w-0">
+        <span aria-hidden="true" className="w-14 h-14 rounded-full bg-tuklas-badge-amber-bg text-[#B45309] flex items-center justify-center shrink-0"><Award className="w-8 h-8" /></span>
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-tuklas-topbar">Lesson Completed!</h2>
+          <p className="text-[15px] text-slate-600">You have finished every section and checkpoint of this lesson.</p>
+        </div>
+      </div>
+      <Button variant="primary" onClick={() => handleNav("/student/learning-path")} className="min-h-[44px] px-5! font-semibold!">
+        <span>Continue Learning Path</span>
+        <ArrowRight className="w-4 h-4" />
+      </Button>
+    </section>
+  );
+
+  const twoCards = "grid gap-5 @3xl:grid-cols-2";
+  const viewButton = (mode: "step" | "scroll", label: string) => (
+    <button
+      type="button"
+      onClick={() => setViewMode(mode)}
+      aria-pressed={viewMode === mode}
+      className={`h-8 px-3 rounded-md text-sm font-semibold whitespace-nowrap ${viewMode === mode ? "bg-white text-tuklas-primary shadow-sm" : "text-slate-600 hover:text-tuklas-topbar"}`}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <>
+      <LessonBar
+        place={[unit, heading].filter(Boolean).join(" • ")}
+        sections={blocks}
+        active={activeSectionIndex}
+        done={completedBlockIds}
+        onBack={() => handleNav("/student/learning-path")}
+        onJump={handleJumpToSection}
+      />
+
+      <div className="px-4 lg:px-6 xl:px-7 py-4 lg:py-6">
+        <div className="max-w-[1480px] mx-auto grid gap-5 xl:gap-6 xl:grid-cols-[minmax(0,1fr)_clamp(330px,32.5%,470px)] items-start">
+          <div className="@container min-w-0 space-y-5">
+            {/* Lesson title, place in the lesson and view */}
+            <section className={`${CARD} p-4 sm:p-6`}>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
+                <p className="bg-[#DDE9FE] text-tuklas-topbar text-[13px] font-semibold rounded-full px-2.5 py-1">DepEd MATATAG • {lessonDay(lesson.title) ?? "Grade 7 Mathematics"}</p>
+                <div className="flex items-center gap-1.5">
+                  <div role="group" aria-label="How to show the lesson" className="hidden sm:flex p-1 rounded-lg bg-[#EAF0FC]">
+                    {viewButton("step", "Step-by-Step")}
+                    {viewButton("scroll", "Full View")}
                   </div>
-                  <ContentBlockRenderer
-                    block={block}
-                    isCompleted={completedBlockIds.includes(block.id)}
-                    onComplete={() => markBlockComplete(block.id)}
-                    onSubmitAnswer={handleSubmitAnswer}
-                    previousAttempt={attemptsMap[block.id]}
-                    onNavigate={handleNav}
-                  />
-                </div>
-              ))}
-
-              <div className="p-6 bg-white rounded-2xl border border-slate-200 flex items-center justify-between">
-                <div>
-                  <h3 className="font-bold text-slate-900 text-sm">Finished All Sections?</h3>
-                  <p className="text-xs text-slate-500">Record your progress and advance in your learning path.</p>
-                  {completeError && <p role="alert" className="text-xs text-amber-800 mt-1">{completeError}</p>}
-                </div>
-                <Button variant="primary" onClick={handleCompleteLesson} className="gap-2 bg-emerald-600 hover:bg-emerald-700">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Mark Lesson Complete</span>
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Celebratory Completion Dialog */}
-          {isCompleted && (
-            <div className="mt-8 p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">
-                  <Award className="w-8 h-8" />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-lg text-emerald-950">
-                    Lesson Completed!
-                  </h3>
-                  <p className="text-xs sm:text-sm text-emerald-800 mt-0.5">
-                    You have successfully engaged with all interactive learning sections and checkpoints.
-                  </p>
+                  <button type="button" onClick={() => setShowOutline(true)} className="inline-flex items-center gap-1.5 h-10 px-2.5 rounded-lg border border-[#B9CBF3] text-sm font-semibold text-tuklas-primary hover:bg-[#F5F8FF]">
+                    <List aria-hidden="true" className="w-4 h-4" />
+                    <span className="max-sm:sr-only">Outline</span>
+                    <span className="font-medium text-slate-500">({activeSectionIndex + 1}/{totalBlocks})</span>
+                  </button>
                 </div>
               </div>
-
-              <Button
-                variant="primary"
-                onClick={() => handleNav("/student/learning-path")}
-                className="gap-2 bg-emerald-600 hover:bg-emerald-700 shrink-0 min-h-[44px]"
-              >
-                <span>Continue Learning Path</span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </div>
-          )}
-        </main>
-
-        {/* Lesson Outline Sidebar / Drawer */}
-        <aside
-          className={`md:w-72 shrink-0 ${
-            showOutline
-              ? "fixed inset-y-0 right-0 z-40 w-80 bg-white p-6 shadow-2xl overflow-y-auto block"
-              : "hidden md:block"
-          }`}
-        >
-          <div className="sticky top-20 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-blue-600" />
-                <span>Lesson Outline</span>
-              </h2>
-              {showOutline && (
-                <button
-                  type="button"
-                  onClick={() => setShowOutline(false)}
-                  className="md:hidden text-slate-400 hover:text-slate-700 text-lg font-bold"
-                >
-                  ×
-                </button>
+              <h1 className="mt-3 text-[25px] sm:text-[32px] font-bold text-tuklas-topbar leading-tight">{heading}</h1>
+              {currentBlock && viewMode === "step" && (
+                <div className="mt-3.5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <p className="text-lg sm:text-xl font-bold text-tuklas-topbar">Section {activeSectionIndex + 1}: {kind.name}</p>
+                    {completedBlockIds.includes(currentBlock.id) && doneTag}
+                  </div>
+                  {kind.guide && <p className="mt-0.5 text-[15px] sm:text-base text-slate-600">{kind.guide}</p>}
+                </div>
               )}
-            </div>
+              <div className="mt-4 flex items-center gap-3">
+                <div role="progressbar" aria-label="Lesson progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPercent} className="flex-1 h-2 rounded-full bg-[#E3E9F6] overflow-hidden">
+                  <div className="h-full rounded-full bg-tuklas-primary transition-[width] duration-300" style={{ width: `${progressPercent}%` }} />
+                </div>
+                <span className="text-sm font-semibold text-tuklas-topbar tabular-nums">{progressPercent}% done</span>
+              </div>
+            </section>
 
-            <div className="space-y-1.5 max-h-[60vh] overflow-y-auto pr-1">
-              {blocks.map((block, idx) => {
-                const isActive = activeSectionIndex === idx;
-                const isBlockDone = completedBlockIds.includes(block.id);
-
-                return (
-                  <button
-                    key={block.id}
-                    type="button"
-                    onClick={() => handleJumpToSection(idx)}
-                    className={`w-full text-left p-2.5 rounded-xl border text-xs transition-all flex items-center justify-between gap-2 ${
-                      isActive
-                        ? "bg-blue-50/80 border-blue-400 font-bold text-blue-950 shadow-2xs"
-                        : isBlockDone
-                        ? "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                        : "bg-white border-slate-200 text-slate-500 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="w-5 h-5 rounded-md bg-slate-200 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0">
-                        {idx + 1}
-                      </span>
-                      <span className="truncate">{block.title || `${block.type} section`}</span>
-                    </div>
-
-                    <div className="shrink-0">
-                      {isBlockDone ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      ) : isActive ? (
-                        <span className="w-2 h-2 rounded-full bg-blue-600" />
-                      ) : (
-                        <span className="w-2 h-2 rounded-full bg-slate-300" />
+            {viewMode === "step" ? (
+              currentBlock && isQuestion(currentBlock.type) ? (
+                <>
+                  <div className={videoCard ? twoCards : ""}>
+                    {sectionCard}
+                    {videoCard}
+                  </div>
+                  {finishedCard}
+                </>
+              ) : (
+                <>
+                  {sectionCard}
+                  {finishedCard}
+                  {(videoCard || quizNumbers.size > 0) && (
+                    <div className={videoCard && quizNumbers.size > 0 ? twoCards : ""}>
+                      {videoCard}
+                      {quizNumbers.size > 0 && (
+                        <Kept key={activeSectionIndex} pick={() => questionAfter(blocks, activeSectionIndex, attemptsMap)}>
+                          {(i) => <section className={`${CARD} p-4 ${videoCard ? "sm:p-5" : "sm:p-6"}`}>{renderBlock(blocks[i])}</section>}
+                        </Kept>
                       )}
                     </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Quick Session Stats */}
-            <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-500 space-y-1">
-              <div className="flex justify-between">
-                <span>Completed:</span>
-                <span className="font-semibold text-slate-700">
-                  {completedCount} / {totalBlocks} sections
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Checkpoints:</span>
-                <span className="font-semibold text-slate-700">
-                  {Object.keys(attemptsMap).length} recorded
-                </span>
-              </div>
-            </div>
+                  )}
+                </>
+              )
+            ) : (
+              /* Every section on one page */
+              <>
+                {videoCard}
+                {blocks.map((block, idx) => (
+                  <section key={block.id} id={`section-${idx}`} className={`${CARD} scroll-mt-[72px] lg:scroll-mt-[104px]`}>
+                    <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-[#E8EEFB]">
+                      <p className="text-[15px] font-semibold text-slate-600">Section {idx + 1}: {sectionType(block.type).name}</p>
+                      {completedBlockIds.includes(block.id) && doneTag}
+                    </div>
+                    <div className="p-4 sm:p-6">{renderBlock(block)}</div>
+                  </section>
+                ))}
+                <section className={`${CARD} p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4`}>
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-bold text-tuklas-topbar">Finished All Sections?</h2>
+                    <p className="text-[15px] text-slate-600">Record your progress and advance in your learning path.</p>
+                    {completeError && <p role="alert" className="mt-2 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3">{completeError}</p>}
+                  </div>
+                  <Button variant="primary" onClick={handleCompleteLesson} className="min-h-[44px] px-5! font-semibold!">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Mark Lesson Complete</span>
+                  </Button>
+                </section>
+                {finishedCard}
+              </>
+            )}
           </div>
-        </aside>
+
+          {/* AI tutor: beside the lesson on a wide screen; on a smaller one it opens over the page */}
+          <div className="max-xl:contents xl:sticky xl:top-[108px] xl:h-[calc(100vh-132px)] xl:min-h-[480px]">
+            <AITutorPanel
+              docked
+              isOpen={isAITutorOpen}
+              onClose={() => setIsAITutorOpen(false)}
+              request={tutorRequest}
+              context={{
+                lessonId: lesson.id,
+                lessonTitle: lesson.title,
+                skillId: lesson.skills?.[0]?.skill?.id,
+                skillTitle: lesson.skills?.[0]?.skill?.title,
+              }}
+              initialHelpLevel="CONCEPT_EXPLANATION"
+            />
+          </div>
+        </div>
       </div>
 
-      {/* Embedded AI Tutor Panel */}
-      <AITutorPanel
-        isOpen={isAITutorOpen}
-        onClose={() => setIsAITutorOpen(false)}
-        context={{
-          lessonId: lesson.id,
-          lessonTitle: lesson.title,
-          skillId: lesson.skills?.[0]?.skill?.id,
-          skillTitle: lesson.skills?.[0]?.skill?.title,
-        }}
-        initialHelpLevel="CONCEPT_EXPLANATION"
-      />
-    </div>
+      {showOutline && (
+        <LessonOutline
+          sections={blocks}
+          active={activeSectionIndex}
+          done={completedBlockIds}
+          answered={Object.keys(attemptsMap).length}
+          onJump={handleJumpToSection}
+          onClose={() => setShowOutline(false)}
+        />
+      )}
+    </>
   );
 }

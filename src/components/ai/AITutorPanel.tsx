@@ -1,25 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import {
-  Sparkles,
-  X,
-  Send,
-  Lightbulb,
-  HelpCircle,
-  BookOpen,
-  ArrowRight,
-  RotateCcw,
-  Loader2,
-  AlertCircle,
-  ChevronDown,
-  ChevronUp,
-  Mic,
-  MicOff,
-  Volume2,
-  VolumeX,
-  Square,
-} from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { X, Send, Loader2, AlertCircle, ChevronDown, ChevronUp, Mic, MicOff, Volume2, VolumeX, Square } from "lucide-react";
 import { MathText } from "@/components/ui/MathText";
+import { TutorAvatar, TutorRobot } from "@/components/ai/TutorRobot";
+import { initialsOf } from "@/components/shared/shell/UserMenu";
+import { useAuth } from "@/lib/auth/auth-context";
 import type { TutorMessageDTO, AITutorHelpLevel, TutorInputInfo } from "@/lib/ai/types";
 import { useSpeechRecognition, useSpeechSynthesis } from "@/lib/voice/use-speech";
 import { toSpeechText } from "@/lib/voice/speech-text";
@@ -47,14 +31,39 @@ export interface AITutorPanelProps {
     hasFailedAttempt?: boolean;
   };
   initialHelpLevel?: AITutorHelpLevel;
+  /** Part of the page on a wide screen, where it is always visible. On a smaller screen it still opens and closes. */
+  docked?: boolean;
+  /** A press on a tutor button elsewhere on the page. A new id opens the tutor again; `ask` is also sent for the learner. */
+  request?: { id: number; ask?: string } | null;
 }
+
+const LABEL: Partial<Record<TutorMessageDTO["messageType"], string>> = {
+  GUIDING_QUESTION: "Guiding Question",
+  EXPLANATION: "Concept Review",
+  EXAMPLE: "Worked Example",
+  REDIRECT: "Guidance",
+  FEEDBACK: "Feedback",
+  CLARIFICATION: "Note",
+};
+const labelOf = (m: TutorMessageDTO) => (m.messageType === "HINT" ? `Hint${m.hintLevel ? ` Level ${m.hintLevel}` : ""}` : LABEL[m.messageType]);
+
+const CHIPS: Array<{ level: AITutorHelpLevel; label: string }> = [
+  { level: "LEVEL_1_HINT", label: "Give me a hint" },
+  { level: "LEVEL_2_HINT", label: "Give a stronger hint" },
+  { level: "GUIDING_QUESTION", label: "Ask me a guiding question" },
+  { level: "CONCEPT_EXPLANATION", label: "Explain this topic" },
+];
 
 export function AITutorPanel({
   isOpen,
   onClose,
   context,
   initialHelpLevel = "LEVEL_1_HINT",
+  docked = false,
+  request = null,
 }: AITutorPanelProps) {
+  const { user } = useAuth();
+  const firstName = user?.name?.trim().split(/\s+/)[0] || "You";
   const [messages, setMessages] = useState<TutorMessageDTO[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [inputQuery, setInputQuery] = useState("");
@@ -62,7 +71,8 @@ export function AITutorPanel({
   const [error, setError] = useState<string | null>(null);
   const [isMinimized, setIsMinimized] = useState(false);
   const [currentHintLevel, setCurrentHintLevel] = useState<number>(1);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const hasRequestedRef = useRef<string | null>(null);
 
   // ---- Voice (browser speech recognition + synthesis; only text ever leaves the browser) ----
@@ -113,10 +123,10 @@ export function AITutorPanel({
     tts.speak(text, () => { if (andThenListen && handsFreeRef.current) recog.start(); });
   };
 
-  // Auto-scroll messages
+  // Auto-scroll messages (inside the panel only, so the page behind it stays where it is)
   useEffect(() => {
-    if (!isMinimized) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!isMinimized && (messages.length > 0 || loading)) {
+      listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
     }
   }, [messages, loading, isMinimized]);
 
@@ -192,6 +202,17 @@ export function AITutorPanel({
 
   sendRef.current = (level, q, ch) => { requestTutorHelp(level, q, ch ?? "text"); };
 
+  // A tutor button elsewhere on the page was pressed.
+  useEffect(() => {
+    if (!request) return;
+    setIsMinimized(false);
+    if (request.ask) {
+      hasRequestedRef.current = `${context.questionId || "general"}_true`; // this takes the place of the opening help
+      requestTutorHelp("LEVEL_1_HINT", request.ask);
+    }
+    if (window.matchMedia("(min-width: 1280px)").matches) inputRef.current?.focus({ preventScroll: true });
+  }, [request?.id]);
+
   // If opened fresh and no messages, automatically request a Level 1 Hint once
   useEffect(() => {
     const key = `${context.questionId || "general"}_${isOpen}`;
@@ -201,243 +222,218 @@ export function AITutorPanel({
     }
   }, [isOpen, context.questionId]);
 
-  if (!isOpen) return null;
+  if (!isOpen && !docked) return null;
+
+  const voiceReady = recog.support.recognition && tts.available;
+  const listening = recog.state === "listening";
+  const lastStudent = messages.map((m) => m.role).lastIndexOf("STUDENT");
+  const headerButton = "w-8 h-8 rounded-full flex items-center justify-center text-white border border-white/25 bg-white/10 hover:bg-white/20";
 
   return (
-    <div
-      className={`fixed z-50 transition-all duration-300 ${
-        isMinimized
-          ? "bottom-4 right-4 w-80 h-14"
-          : "bottom-4 right-4 w-96 sm:w-[420px] max-h-[85vh] h-[600px] flex flex-col"
-      } bg-white rounded-2xl shadow-2xl border border-emerald-200 overflow-hidden`}
+    <section
+      aria-label="AI tutor"
+      className={`fixed z-50 inset-x-3 bottom-[76px] sm:left-auto sm:right-4 sm:w-[420px] lg:bottom-4 ${isMinimized ? "" : "h-[600px] max-h-[calc(100dvh-148px)] lg:max-h-[85vh]"} flex flex-col bg-white rounded-2xl border border-[#C9D3EA] shadow-2xl overflow-hidden ${
+        docked ? `xl:static xl:z-auto xl:w-full xl:h-full xl:max-h-none xl:border-[#D9E2F5] xl:shadow-card ${isOpen ? "" : "max-xl:hidden"}` : ""
+      }`}
       onKeyDown={(e) => { if (e.key === "Escape") { tts.cancel(); recog.stop(); setHandsFree(false); } }}
     >
       {/* Header */}
-      <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white p-3.5 flex items-center justify-between shadow-sm select-none">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-xs">
-            <Sparkles className="w-4 h-4 text-emerald-100" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h3 className="font-bold text-sm tracking-tight leading-tight">Tuklas AI Tutor</h3>
-              <span className="text-[10px] bg-emerald-500/40 px-1.5 py-0.5 rounded-full uppercase tracking-wider font-semibold">
-                Socratic
-              </span>
+      <div className={`relative shrink-0 bg-tuklas-primary text-white flex items-center gap-3 px-4 ${isMinimized ? "py-2" : "py-3"} ${docked ? "xl:py-4 min-[1600px]:gap-4 min-[1600px]:px-5" : ""}`}>
+        <TutorRobot className={`${isMinimized ? "h-9" : "h-[64px]"} w-auto shrink-0 ${docked ? "xl:h-[76px] min-[1600px]:h-[86px]" : ""}`} />
+        <div className="min-w-0 flex-1">
+          <h3 className={`font-bold text-[17px] xl:text-[19px] leading-tight pr-14 ${docked ? "xl:pr-0" : ""}`}>Tuklas AI Tutor</h3>
+          <div className={isMinimized ? (docked ? "hidden xl:block" : "hidden") : ""}>
+            <p className="text-[13px] min-[1600px]:text-sm text-blue-100 leading-snug mt-0.5">Guiding you step-by-step • Taglish enabled</p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {voiceReady ? (
+                <button
+                  type="button"
+                  onClick={toggleHandsFree}
+                  aria-pressed={handsFree}
+                  data-testid="handsfree-toggle"
+                  title="Talk with the tutor without pressing Send"
+                  className={`inline-flex items-center gap-1.5 h-8 pl-2.5 pr-3.5 rounded-full border text-[13px] font-semibold ${handsFree ? "bg-white text-tuklas-primary border-white" : "bg-white/10 border-white/25 hover:bg-white/20"}`}
+                >
+                  <Mic className="w-4 h-4" />
+                  Voice Mode ({handsFree ? "On" : "Off"})
+                </button>
+              ) : (
+                <span title={recog.support.recognitionProblem ?? "This browser cannot read replies aloud."} className="inline-flex items-center gap-1.5 h-8 pl-2.5 pr-3.5 rounded-full border border-white/20 bg-white/5 text-[13px] font-semibold text-blue-100">
+                  <MicOff className="w-4 h-4" />
+                  Voice Mode (Not in this browser)
+                </span>
+              )}
+              {tts.available && (
+                <button
+                  type="button"
+                  onClick={toggleSpeak}
+                  aria-pressed={speakReplies}
+                  data-testid="speak-toggle"
+                  aria-label="Read replies aloud"
+                  title={speakReplies ? "Reading replies aloud: on" : "Read replies aloud: off"}
+                  className={speakReplies ? `${headerButton} bg-white! text-tuklas-primary!` : headerButton}
+                >
+                  {speakReplies ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                </button>
+              )}
             </div>
-            <p className="text-[11px] text-emerald-100/90 truncate max-w-[200px]">
-              {context.skillTitle || context.lessonTitle || "Grade 7 Mathematics"}
-            </p>
           </div>
         </div>
-
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setIsMinimized(!isMinimized)}
-            className="p-1.5 hover:bg-white/10 rounded-lg text-emerald-100 hover:text-white transition-colors"
-            title={isMinimized ? "Expand" : "Minimize"}
-          >
-            {isMinimized ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        <div className={`absolute top-2 right-2.5 flex items-center gap-1 ${docked ? "xl:hidden" : ""}`}>
+          <button type="button" onClick={() => setIsMinimized(!isMinimized)} className="p-1 rounded-lg text-blue-100 hover:text-white hover:bg-white/15" title={isMinimized ? "Expand" : "Minimize"} aria-label={isMinimized ? "Expand the tutor" : "Minimize the tutor"}>
+            {isMinimized ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
           </button>
           <button
+            type="button"
             onClick={() => { tts.cancel(); recog.stop(); setHandsFree(false); onClose(); }}
-            className="p-1.5 hover:bg-white/10 rounded-lg text-emerald-100 hover:text-white transition-colors"
+            className="p-1 rounded-lg text-blue-100 hover:text-white hover:bg-white/15"
             title="Close"
+            aria-label="Close the tutor"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
       </div>
 
-      {!isMinimized && (
-        <>
-          {/* Messages Scroll Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-slate-50/60">
-            {messages.length === 0 && !loading && (
-              <div className="text-center py-8 px-4 text-slate-500">
-                <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <Lightbulb className="w-6 h-6" />
-                </div>
-                <h4 className="font-bold text-slate-800 text-sm mb-1">How can I help you?</h4>
-                <p className="text-xs text-slate-500">
-                  I will give you hints and guide your thinking step-by-step without giving away the answer.
-                </p>
+      <div className={isMinimized ? (docked ? "hidden xl:contents" : "hidden") : "contents"}>
+        {/* Messages */}
+        <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-5">
+          <div className="flex gap-2.5">
+            <TutorAvatar />
+            <div className="min-w-0 max-w-[88%]">
+              <p className="text-sm font-semibold text-tuklas-topbar mb-1">AI Tutor</p>
+              <div className="rounded-2xl rounded-tl-xs bg-[#F0F2FA] px-3.5 py-2.5 text-[15px] leading-relaxed text-slate-800">
+                Hi {firstName}! {context.skillTitle || context.lessonTitle ? <>I can help you with “{context.skillTitle || context.lessonTitle}.” </> : "How can I help you? "}
+                I give hints and questions, not the final answer. You can ask in English or Taglish.
               </div>
-            )}
+            </div>
+          </div>
 
-            {messages.map((msg, i) => {
-              const isStudent = msg.role === "STUDENT";
-              return (
-                <div
-                  key={msg.id || i}
-                  className={`flex flex-col ${isStudent ? "items-end" : "items-start"}`}
-                >
-                  <div
-                    className={`max-w-[88%] rounded-2xl p-3.5 shadow-xs text-xs sm:text-sm ${
-                      isStudent
-                        ? "bg-emerald-600 text-white rounded-br-xs"
-                        : "bg-white border border-emerald-100 text-slate-800 rounded-bl-xs"
-                    }`}
-                  >
-                    {!isStudent && (
-                      <div className="flex items-center gap-1.5 mb-1.5">
-                        <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                          {msg.messageType === "HINT" && `Hint ${msg.hintLevel ? `Level ${msg.hintLevel}` : ""}`}
-                          {msg.messageType === "GUIDING_QUESTION" && "Guiding Question"}
-                          {msg.messageType === "EXPLANATION" && "Concept Review"}
-                          {msg.messageType === "EXAMPLE" && "Worked Example"}
-                          {msg.messageType === "REDIRECT" && "Guidance"}
-                          {msg.messageType === "FEEDBACK" && "Feedback"}
-                          {msg.messageType === "CLARIFICATION" && "Note"}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="space-y-2 leading-relaxed">
-                      <MathText content={msg.content} />
-                    </div>
-
-                    {!isStudent && tts.available && (
-                      <button
-                        type="button"
-                        onClick={() => (tts.speaking ? tts.cancel() : speakMessage(msg))}
-                        aria-label={tts.speaking ? "Stop reading aloud" : "Read this reply aloud"}
-                        className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 hover:text-emerald-900"
-                      >
-                        {tts.speaking ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
-                        <span>{tts.speaking ? "Stop" : "Listen"}</span>
-                      </button>
-                    )}
+          {messages.map((msg, i) => {
+            const isStudent = msg.role === "STUDENT";
+            const label = isStudent ? null : labelOf(msg);
+            return (
+              <div key={msg.id || i} className={`flex gap-2.5 ${isStudent ? "flex-row-reverse" : ""}`}>
+                {isStudent ? (
+                  <span aria-hidden="true" className="w-9 h-9 rounded-full shrink-0 bg-[#CFDEFC] text-tuklas-primary text-xs font-bold flex items-center justify-center">{initialsOf(user?.name)}</span>
+                ) : (
+                  <TutorAvatar />
+                )}
+                <div className={`min-w-0 max-w-[88%] flex flex-col ${isStudent ? "items-end" : "items-start"}`}>
+                  <p className="text-sm font-semibold text-tuklas-topbar mb-1">
+                    {isStudent ? firstName : "AI Tutor"}
+                    {label && <span className="font-medium text-xs text-slate-500"> • {label}</span>}
+                  </p>
+                  <div className={`max-w-full rounded-2xl px-3.5 py-2.5 text-[15px] ${isStudent ? "bg-[#DDE9FE] rounded-tr-xs" : "bg-[#F0F2FA] rounded-tl-xs rounded-bl-2xl"}`}>
+                    <MathText content={msg.content} className={isStudent ? "text-tuklas-topbar" : "text-slate-800"} />
 
                     {!isStudent && msg.guidingQuestion && (
-                      <div className="mt-2.5 pt-2 border-t border-emerald-100/70 bg-emerald-50/50 -mx-1 px-2.5 py-1.5 rounded-lg text-emerald-900 font-medium text-xs">
-                        <span className="font-bold text-emerald-700 mr-1">Think about:</span>
-                        <MathText content={msg.guidingQuestion} />
+                      <div className="mt-2.5 rounded-xl bg-white border border-[#D5E0F8] px-3 py-2 text-sm">
+                        <span className="block font-bold text-tuklas-primary">Think about:</span>
+                        <MathText content={msg.guidingQuestion} className="text-tuklas-topbar font-medium" />
                       </div>
                     )}
+
+                    {!isStudent && msg.encouragement && <p className="mt-2 text-sm font-semibold text-tuklas-primary">{msg.encouragement}</p>}
 
                     {!isStudent && msg.citations && msg.citations.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Sources">
                         {msg.citations.map((c) => (
-                          <span
-                            key={c.sourceId}
-                            className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200"
-                            title={`${c.title} - ${c.sectionLabel}`}
-                          >
+                          <span key={c.sourceId} className="text-xs font-medium px-2 py-0.5 rounded-full bg-white text-slate-600 border border-[#D5DDEE]" title={`${c.title} - ${c.sectionLabel}`}>
                             Source: {c.title} &middot; {c.sectionLabel}
                           </span>
                         ))}
                       </div>
                     )}
-
-                    {!isStudent && msg.encouragement && (
-                      <div className="mt-2 text-[11px] font-semibold text-emerald-600 italic">
-                        {msg.encouragement}
-                      </div>
+                  </div>
+                  <div className="mt-1 px-1 flex items-center gap-3 text-xs text-slate-500">
+                    <span>{new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                    {!isStudent && tts.available && (
+                      <button
+                        type="button"
+                        onClick={() => (tts.speaking ? tts.cancel() : speakMessage(msg))}
+                        aria-label={tts.speaking ? "Stop reading aloud" : "Read this reply aloud"}
+                        className="inline-flex items-center gap-1 py-1 font-semibold text-tuklas-primary hover:underline"
+                      >
+                        {tts.speaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                        <span>{tts.speaking ? "Stop" : "Listen"}</span>
+                      </button>
                     )}
                   </div>
-                  <span className="text-[10px] text-slate-400 mt-1 px-1">
-                    {new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </span>
-                  {isStudent && lastInput?.understoodAs && i === messages.map((m) => m.role).lastIndexOf("STUDENT") && (
-                    <span data-testid="heard-as" className="text-[10px] text-slate-500 px-1">
+                  {isStudent && lastInput?.understoodAs && i === lastStudent && (
+                    <span data-testid="heard-as" className="text-xs text-slate-500 px-1">
                       Understood as <span className="font-mono">{lastInput.understoodAs}</span>
                       {lastInput.uncertain ? " (please check this is what you meant)" : ""}
                     </span>
                   )}
                 </div>
-              );
-            })}
-
-            {loading && (
-              <div className="flex items-center gap-2 p-3 bg-white rounded-2xl border border-emerald-100 w-fit text-slate-600 text-xs shadow-xs animate-pulse">
-                <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
-                <span>Tuklas AI is thinking...</span>
               </div>
-            )}
+            );
+          })}
 
-            {error && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <p>{error}</p>
-                  <button
-                    onClick={() => requestTutorHelp("LEVEL_1_HINT")}
-                    className="text-amber-800 font-bold underline mt-1 block hover:text-amber-900"
-                  >
-                    Try again
-                  </button>
-                </div>
+          {loading && (
+            <div className="flex items-center gap-2.5">
+              <TutorAvatar />
+              <p role="status" className="flex items-center gap-2 rounded-2xl rounded-tl-xs bg-[#F0F2FA] px-3.5 py-2.5 text-sm text-slate-600">
+                <Loader2 className="w-4 h-4 text-tuklas-primary animate-spin" />
+                Tuklas AI is thinking...
+              </p>
+            </div>
+          )}
+
+          {error && (
+            <div role="alert" className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p>{error}</p>
+                <button type="button" onClick={() => requestTutorHelp("LEVEL_1_HINT")} className="font-bold underline mt-1">Try again</button>
               </div>
-            )}
+            </div>
+          )}
+        </div>
 
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Quick Suggestions Action Pills */}
-          <div className="p-2.5 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            <button
-              disabled={loading}
-              onClick={() => requestTutorHelp("LEVEL_1_HINT")}
-              className="shrink-0 flex items-center gap-1 text-[11px] font-medium py-1 px-2.5 rounded-full bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200/60 transition-colors disabled:opacity-50"
-            >
-              <Lightbulb className="w-3 h-3 text-emerald-600" />
-              <span>Hint</span>
-            </button>
-
-            <button
-              disabled={loading}
-              onClick={() => requestTutorHelp("LEVEL_2_HINT")}
-              className="shrink-0 flex items-center gap-1 text-[11px] font-medium py-1 px-2.5 rounded-full bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200/60 transition-colors disabled:opacity-50"
-            >
-              <RotateCcw className="w-3 h-3 text-teal-600" />
-              <span>Stronger Hint</span>
-            </button>
-
-            <button
-              disabled={loading}
-              onClick={() => requestTutorHelp("GUIDING_QUESTION")}
-              className="shrink-0 flex items-center gap-1 text-[11px] font-medium py-1 px-2.5 rounded-full bg-blue-50 text-blue-800 hover:bg-blue-100 border border-blue-200/60 transition-colors disabled:opacity-50"
-            >
-              <HelpCircle className="w-3 h-3 text-blue-600" />
-              <span>Guiding Question</span>
-            </button>
-
-            <button
-              disabled={loading}
-              onClick={() => requestTutorHelp("CONCEPT_EXPLANATION")}
-              className="shrink-0 flex items-center gap-1 text-[11px] font-medium py-1 px-2.5 rounded-full bg-indigo-50 text-indigo-800 hover:bg-indigo-100 border border-indigo-200/60 transition-colors disabled:opacity-50"
-            >
-              <BookOpen className="w-3 h-3 text-indigo-600" />
-              <span>Rule</span>
-            </button>
-          </div>
-
-          {/* Voice status (screen readers are told about every change) */}
-          <div aria-live="polite" data-testid="voice-status" className="px-3 pt-2 bg-white border-t border-slate-100 text-[11px] min-h-[18px]">
-            {recog.state === "listening" && (
-              <span className="text-emerald-700 font-semibold flex items-center gap-1.5">
+        <div className="shrink-0 border-t border-[#E3E9F6] px-4 pb-3 pt-2">
+          {/* Voice status (screen readers are told about every change), and the language to speak in */}
+          <div className="flex items-start justify-between gap-3 mb-1.5">
+          <div aria-live="polite" data-testid="voice-status" className="text-xs leading-[18px] pt-1 min-w-0 flex-1">
+            {listening && (
+              <span className="text-tuklas-primary font-semibold flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" aria-hidden="true" />
                 Listening{recog.interim ? `: ${recog.interim}` : "... speak now"}
               </span>
             )}
             {recog.state === "starting" && <span className="text-slate-500">Starting the microphone...</span>}
             {recog.state === "processing" && <span className="text-slate-500">Got it.</span>}
-            {tts.speaking && recog.state === "idle" && <span className="text-emerald-700">Speaking... tap the microphone to interrupt.</span>}
+            {tts.speaking && recog.state === "idle" && <span className="text-tuklas-primary">Speaking... tap the microphone to interrupt.</span>}
             {recog.state === "idle" && !tts.speaking && recog.problem && <span className="text-amber-700">{recog.problem}</span>}
             {recog.state === "idle" && !tts.speaking && !recog.problem && inputQuery && draftChannelRef.current === "voice" && (
               <span className="text-slate-600">Check what I heard, fix it if needed, then press Send.</span>
             )}
           </div>
+          {recog.support.recognition && (
+            <label className="shrink-0 flex items-center gap-1 text-xs text-slate-500">
+              Speak in
+              <select
+                value={voiceLang}
+                onChange={(e) => chooseLang(e.target.value as VoiceLang)}
+                data-testid="voice-lang"
+                className="h-7 rounded-md bg-transparent font-semibold text-tuklas-primary hover:bg-[#F1F5FD]"
+              >
+                <option value="en">English</option>
+                <option value="fil">Filipino</option>
+              </select>
+            </label>
+          )}
+          </div>
 
           {recog.support.recognition && !noticeSeen && (
-            <div data-testid="voice-notice" className="mx-3 mb-1 p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-start gap-2">
+            <div data-testid="voice-notice" className="mb-2 p-2.5 rounded-lg bg-[#F5F8FF] border border-[#D9E2F5] text-xs text-slate-600 flex items-start gap-2">
               <span className="flex-1">Voice uses your browser's speech service to turn your voice into text. Tuklas AI receives and saves only the text, never the recording.</span>
-              <button type="button" onClick={() => { setNoticeSeen(true); writePref("tuklas_voice_notice", "1"); }} className="font-bold text-emerald-700 shrink-0">OK</button>
+              <button type="button" onClick={() => { setNoticeSeen(true); writePref("tuklas_voice_notice", "1"); }} className="px-2 py-1 -my-1 font-bold text-tuklas-primary shrink-0">OK</button>
             </div>
           )}
 
-          {/* Chat Input */}
+          {/* Chat input */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -448,75 +444,60 @@ export function AITutorPanel({
                 requestTutorHelp("LEVEL_1_HINT", inputQuery, ch);
               }
             }}
-            className="p-3 pt-1.5 bg-white flex items-center gap-2"
+            className="flex items-center gap-1 h-12 rounded-xl border border-[#BFCBE6] bg-white pl-3.5 pr-1.5 focus-within:border-tuklas-primary focus-within:ring-2 focus-within:ring-tuklas-primary/20"
           >
+            <input
+              ref={inputRef}
+              type="text"
+              value={inputQuery}
+              onChange={(e) => { draftChannelRef.current = "text"; if (tts.speaking) tts.cancel(); setInputQuery(e.target.value); }}
+              placeholder={listening ? "Listening..." : "Ask Tuklas AI Tutor... (English or Taglish)"}
+              aria-label="Message to the tutor"
+              maxLength={1000}
+              disabled={loading}
+              className="flex-1 min-w-0 h-full bg-transparent text-[15px] outline-none placeholder:text-slate-500 placeholder:text-[13px] min-[1600px]:placeholder:text-sm placeholder-shown:text-ellipsis disabled:opacity-60"
+            />
             {recog.support.recognition ? (
               <button
                 type="button"
                 onClick={toggleMic}
                 disabled={loading || recog.blocked}
-                aria-label={recog.state === "listening" ? "Stop listening" : tts.speaking ? "Interrupt the tutor and speak" : "Speak your answer"}
-                aria-pressed={recog.state === "listening"}
+                aria-label={listening ? "Stop listening" : tts.speaking ? "Interrupt the tutor and speak" : "Speak your answer"}
+                aria-pressed={listening}
                 data-testid="mic-button"
-                className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border transition-colors disabled:opacity-40 ${
-                  recog.state === "listening" ? "bg-red-50 border-red-300 text-red-600" : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                }`}
+                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 disabled:opacity-40 ${listening ? "bg-red-50 text-red-600" : "text-slate-600 hover:bg-slate-100"}`}
               >
-                {recog.blocked ? <MicOff className="w-4 h-4" /> : recog.state === "listening" ? <Square className="w-3.5 h-3.5" /> : <Mic className="w-4 h-4" />}
+                {recog.blocked ? <MicOff className="w-5 h-5" /> : listening ? <Square className="w-4 h-4" /> : <Mic className="w-5 h-5" />}
               </button>
             ) : (
               <span data-testid="voice-unavailable" className="sr-only">{recog.support.recognitionProblem}</span>
             )}
-            <input
-              type="text"
-              value={inputQuery}
-              onChange={(e) => { draftChannelRef.current = "text"; if (tts.speaking) tts.cancel(); setInputQuery(e.target.value); }}
-              placeholder={recog.state === "listening" ? "Listening..." : "Ask a question or explain your thinking..."}
-              aria-label="Message to the tutor"
-              maxLength={1000}
-              disabled={loading}
-              className="flex-1 text-xs sm:text-sm px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all placeholder:text-slate-400 disabled:opacity-50"
-            />
-            <Button
+            <button
               type="submit"
-              size="sm"
               disabled={loading || inputQuery.trim().length === 0}
-              className="h-9 w-9 p-0 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 shadow-xs"
+              aria-label="Send"
+              className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-white bg-tuklas-primary hover:bg-tuklas-primary-hover disabled:bg-[#A9B4CC]"
             >
-              {loading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Send className="w-4 h-4" />
-              )}
-            </Button>
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-[18px] h-[18px]" />}
+            </button>
           </form>
 
-          {(recog.support.recognition || tts.available) && (
-            <div className="px-3 pb-2.5 bg-white flex items-center gap-3 text-[10px] text-slate-500">
-              {tts.available && (
-                <button type="button" onClick={toggleSpeak} aria-pressed={speakReplies} data-testid="speak-toggle" className="inline-flex items-center gap-1 font-semibold hover:text-slate-800">
-                  {speakReplies ? <Volume2 className="w-3 h-3 text-emerald-600" /> : <VolumeX className="w-3 h-3" />}
-                  <span>{speakReplies ? "Reading replies aloud" : "Read replies aloud"}</span>
-                </button>
-              )}
-              {recog.support.recognition && tts.available && (
-                <button type="button" onClick={toggleHandsFree} aria-pressed={handsFree} data-testid="handsfree-toggle" className="inline-flex items-center gap-1 font-semibold hover:text-slate-800">
-                  <span>{handsFree ? "Voice conversation: on" : "Voice conversation"}</span>
-                </button>
-              )}
-              {recog.support.recognition && (
-                <label className="ml-auto inline-flex items-center gap-1">
-                  <span className="sr-only">Speaking language</span>
-                  <select value={voiceLang} onChange={(e) => chooseLang(e.target.value as VoiceLang)} data-testid="voice-lang" className="bg-transparent border border-slate-200 rounded-md px-1 py-0.5">
-                    <option value="en">English</option>
-                    <option value="fil">Filipino</option>
-                  </select>
-                </label>
-              )}
-            </div>
-          )}
-        </>
-      )}
-    </div>
+          {/* Quick requests */}
+          <div className="mt-2.5 -mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar">
+            {CHIPS.map((c) => (
+              <button
+                key={c.level}
+                type="button"
+                disabled={loading}
+                onClick={() => requestTutorHelp(c.level)}
+                className="shrink-0 h-8 px-3.5 rounded-full border border-[#C9D3EA] bg-white text-[13px] font-medium text-tuklas-topbar hover:bg-[#F5F8FF] hover:border-tuklas-primary disabled:opacity-50"
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
