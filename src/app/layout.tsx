@@ -6,6 +6,7 @@ import { ConnectionNotice } from "@/components/shared/ConnectionNotice";
 import { AccessGate } from "@/components/shared/AccessGate";
 import { LearnerShell } from "@/components/shared/LearnerShell";
 import { StaffShell } from "@/components/shared/StaffShell";
+import { ShellFrame } from "@/components/shared/shell/ShellFrame";
 import { useAuth } from "@/lib/auth/auth-context";
 
 export interface RootLayoutProps {
@@ -19,10 +20,11 @@ export default function RootLayout({
   currentPath = "/",
   onNavigate,
 }: RootLayoutProps) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   // Signed-in learners get the learner layout (sidebar / bottom tabs), teachers and administrators get theirs (one navy bar).
   // The home page, the privacy notice and anyone not signed in keep the public top bar.
   const shared = currentPath.startsWith("/account");
+  if (loading && !user && (shared || /^\/(student|teacher|admin)(\/|$)/.test(currentPath))) return <><ShellFrame path={currentPath} /><ConnectionNotice /></>;
   if (user?.role === "STUDENT" && (currentPath.startsWith("/student") || shared)) {
     return (
       <>

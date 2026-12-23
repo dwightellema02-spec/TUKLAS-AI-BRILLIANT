@@ -63,13 +63,17 @@ export default function TeacherClassDetailPage({
     return json;
   };
 
-  // guardian consent (students under 18): recorded by the teacher; the roster comes from the class detail
-  const [guardianConsent, setGuardianConsent] = useState<Record<string, boolean>>({});
-  useEffect(() => { setGuardianConsent(Object.fromEntries((classData?.students || []).map((s: any) => [s.id, !!s.guardianConsent]))); }, [classData]);
+  // Guardian consent (students under 18), recorded by the teacher. The roster has the saved values; only what was ticked since
+  // the class was read is kept here, so the boxes are right from the first moment.
+  const [ticked, setTicked] = useState<{ since: unknown; values: Record<string, boolean> }>({ since: null, values: {} });
+  const guardianConsent: Record<string, boolean> = {
+    ...Object.fromEntries((classData?.students || []).map((s: any) => [s.id, !!s.guardianConsent])),
+    ...(ticked.since === classData ? ticked.values : {}),
+  };
   const setConsent = async (studentId: string, given: boolean) => {
-    setGuardianConsent((c) => ({ ...c, [studentId]: given }));
-    const json = await callApi(`/api/teacher/students/${studentId}/guardian-consent`, "POST", { given });
-    if (!json) setGuardianConsent((c) => ({ ...c, [studentId]: !given }));
+    const mark = (value: boolean) => setTicked((t) => ({ since: classData, values: { ...(t.since === classData ? t.values : {}), [studentId]: value } }));
+    mark(given);
+    if (!(await callApi(`/api/teacher/students/${studentId}/guardian-consent`, "POST", { given }))) mark(!given);
   };
 
   const handleAddStudents = async (e: React.FormEvent) => {

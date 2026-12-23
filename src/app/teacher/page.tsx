@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { GraduationCap, Sparkles } from "lucide-react";
+import { ArrowRight, GraduationCap, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { Chip, StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
 import { PageState } from "@/components/ui/PageState";
@@ -97,6 +97,16 @@ export default function TeacherPage({ onNavigate }: TeacherPageProps) {
       />
 
       {(dataNotes ?? []).map((n, i) => <p key={i} data-testid="data-note" role="note" className={`${noteWarn} mt-4`}>{n}</p>)}
+
+      {classes.length === 0 && !classFilter && (
+        <section data-testid="first-class" className="mt-5 bg-white rounded-2xl border-[1.5px] border-tuklas-primary/40 shadow-card p-5 flex flex-wrap items-center gap-x-6 gap-y-4">
+          <div className="flex-1 min-w-[240px]">
+            <h2 className="text-lg font-bold text-tuklas-topbar">Create your first class</h2>
+            <p className="mt-1 text-sm text-slate-700 leading-relaxed">You will get a class code. Learners who type it in appear here, with their progress.</p>
+          </div>
+          <button type="button" onClick={() => handleNav("/teacher/classes")} className={btnPrimary}>Create a class<ArrowRight aria-hidden="true" className="w-4 h-4" /></button>
+        </section>
+      )}
 
       <div aria-busy={loading} className={`transition-opacity ${loading ? "opacity-60" : ""}`}>
         <div className="mt-5"><TeacherStatsOverview stats={stats} onNavigateStudents={() => handleNav("/teacher/students")} onNavigateLessons={() => handleNav("/teacher/lessons")} onNavigateClasses={() => handleNav("/teacher/classes")} /></div>

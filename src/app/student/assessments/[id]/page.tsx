@@ -9,6 +9,7 @@ import { PageState } from "@/components/ui/PageState";
 import { Panel } from "@/components/ui/Panel";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { useTutorOff } from "@/lib/ai/open-tutor";
+import { getData } from "@/lib/api/get-data";
 import { assessmentTypeLabel, isTakenOnce } from "@/lib/assessment/type-label";
 import { authFetch } from "@/lib/auth/auth-context";
 import { answerText } from "@/lib/practice/answer-text";
@@ -27,6 +28,9 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** What a question without its own feedback says. In a review the "Correct" or "Incorrect" label already tells this. */
 const STANDARD_FEEDBACK = /^(Correct! Well done\.|Not quite\. Check your steps and try again\.)$/;
+
+/** Questions that have no skill of their own. */
+const OTHER = "Other questions";
 
 /** Matching and ordering answers are kept as JSON text. */
 const parsed = (answer: string): unknown => {
@@ -50,6 +54,12 @@ export default function StudentAssessmentPage({ assessmentId, onNavigate }: { as
   const submittedRef = useRef(false);
   const storeKey = attemptId ? `tuklas_asm_${attemptId}` : null;
   useTutorOff(phase === "taking");
+
+  // A result keeps the id of each skill, but not always its name. The learner's own skill list has the names.
+  const [skillNames, setSkillNames] = useState<Record<string, string> | null>(null);
+  useEffect(() => {
+    if (phase === "done") getData<Array<{ skillId: string; skillTitle: string }>>("/api/student/mastery").then((rows) => setSkillNames(Object.fromEntries((rows ?? []).map((m) => [m.skillId, m.skillTitle]))));
+  }, [phase]);
 
   // load the assessment (and the result, when one was asked for)
   useEffect(() => {
@@ -260,7 +270,11 @@ export default function StudentAssessmentPage({ assessmentId, onNavigate }: { as
 
   // done
   const r = result!;
-  const skills = Object.values(r.skillBreakdown ?? {});
+  const skills = new Map<string, { correct: number; total: number }>();
+  for (const [id, s] of Object.entries(skillNames ? r.skillBreakdown ?? {} : {})) {
+    const name = id === "general_skill" ? OTHER : skillNames![id] ?? s.skillTitle, before = skills.get(name) ?? { correct: 0, total: 0 };
+    skills.set(name, { correct: before.correct + s.correct, total: before.total + s.total });
+  }
   const questionOf = (x: Result["responses"][number]) => asm.items.find((it) => it.questionId === x.questionId)?.question;
   const minutes = r.timeTakenMs ? Math.max(1, Math.round(r.timeTakenMs / 60000)) : 0;
   return shell(
@@ -276,13 +290,13 @@ export default function StudentAssessmentPage({ assessmentId, onNavigate }: { as
             {r.timedOut && <p className="mt-1 text-[15px] text-[#B45309]">This was handed in after the time limit.</p>}
           </div>
         </div>
-        {skills.length > 0 && (
+        {skills.size > (skills.has(OTHER) ? 1 : 0) && (
           <div className="mt-6">
             <h2 className="text-lg font-bold text-tuklas-topbar">By skill</h2>
             <ul className="mt-3 grid sm:grid-cols-2 gap-x-8 gap-y-3.5">
-              {skills.map((s) => (
-                <li key={s.skillTitle}>
-                  <div className="flex justify-between gap-3 text-[15px]"><span className="text-slate-700">{s.skillTitle}</span><span className="font-semibold text-tuklas-topbar whitespace-nowrap">{s.correct} / {s.total}</span></div>
+              {[...skills].map(([name, s]) => (
+                <li key={name}>
+                  <div className="flex justify-between gap-3 text-[15px]"><span className="text-slate-700">{name}</span><span className="font-semibold text-tuklas-topbar whitespace-nowrap">{s.correct} / {s.total}</span></div>
                   <div aria-hidden="true" className="mt-1.5 h-2 rounded-full bg-[#D3DFF9] overflow-hidden"><div className="h-full rounded-full bg-tuklas-primary" style={{ width: `${(s.correct / Math.max(1, s.total)) * 100}%` }} /></div>
                 </li>
               ))}

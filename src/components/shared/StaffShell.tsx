@@ -104,7 +104,7 @@ export function StaffShell({ children, currentPath, onNavigate, footer }: { chil
     detail: [s.classroomName, s.skillTitle && `Needs help with ${s.skillTitle}`].filter(Boolean).join(" • ") || "May need support",
     onOpen: () => go(`/teacher/students/${s.studentId}`),
   }));
-  const detail = isAdmin ? "Administrator" : auth.canAuthorMathematics ? "Verified Math Teacher" : "Mathematics Teacher";
+  const detail = isAdmin ? "Administrator" : auth.canAuthorMathematics ? "Verified Math Teacher" : "Math Teacher";
   const main = isAdmin ? [ADMIN, ...NAV] : NAV;
 
   const link = (item: NavItem, place: "bar" | "menu") => {

@@ -8,10 +8,10 @@ import { useAuth } from "@/lib/auth/auth-context";
  * what the visitor sees: the server checks the account again on every request.
  */
 export function AccessGate({ path, onNavigate, children }: { path: string; onNavigate?: (path: string) => void; children: ReactNode }) {
-  const { user, loading, logout } = useAuth();
+  const { user, logout } = useAuth();
   const go = (to: string) => (onNavigate ? onNavigate(to) : (window.location.pathname = to));
   const area = path.match(/^\/(student|teacher)(\/|$)/)?.[1];
-  if (loading || !area) return <>{children}</>;
+  if (!area) return <>{children}</>;
   if (!user)
     return area === "student" ? (
       <AccessCard title="Student Area Protected" text="Please sign in with a Student account to access your learning dashboard, lessons, adaptive practice, and skill mastery." signIn="Sign In as Student" role="STUDENT" onHome={() => go("/")} />

@@ -34,7 +34,7 @@ under that label; the starting level then follows the score percentage, using Tu
   (`RULE_RMA_STARTING_POINT`); the explanation shown to the learner says only that the teacher chose the starting level from the
   RMA results. Saving new results ends the learners' current recommendation, so the new starting point applies on their next visit.
 * Privacy: the learner's personal-data export includes their RMA results (database mode); the in-memory erase removes them.
-* UI: `RmaResultsCard` on the teacher's class page; `RmaStartingPointCard` on the learner's dashboard.
+* UI: the tab "RMA Phase 52 Results" on the teacher's class page (`src/components/teacher/classroom/Rma*.tsx`; it was one card, `RmaResultsCard`, before the new design of Phase 55); `RmaStartingPointCard` on the learner's dashboard.
 * Docs: README roadmap, `docs/TEACHER_QUICKSTART.md` (how to record the results), `docs/adaptive-learning.md` (rule 1),
   `docs/DEFENSE_DAY_CHECKLIST.md` (enter sample values for the demo and say they are samples).
 

@@ -32,7 +32,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       ghost:
         "text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:ring-slate-400",
       accent:
-        "bg-teal-600 text-white hover:bg-teal-700 shadow-sm shadow-teal-500/20 focus-visible:ring-teal-500",
+        "bg-tuklas-navy-btn text-white hover:bg-tuklas-topbar shadow-sm focus-visible:ring-blue-500",
     };
 
     const sizeStyles = {

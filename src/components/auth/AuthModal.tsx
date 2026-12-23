@@ -188,7 +188,7 @@ export function AuthModal({
         <span>Student</span>
       </Button>
       <Button variant="outline" size="sm" onClick={() => handleQuick("TEACHER")} disabled={submitting} className="text-xs py-1.5 gap-1">
-        <Users className="w-3.5 h-3.5 text-teal-600" />
+        <Users className="w-3.5 h-3.5 text-tuklas-primary" />
         <span>Teacher</span>
       </Button>
       <Button variant="outline" size="sm" onClick={() => handleQuick("ADMIN")} disabled={submitting} className="text-xs py-1.5 gap-1">
@@ -354,7 +354,7 @@ export function AuthModal({
               {text.codeButton}
             </button>
           </div>
-          {codeMessage && <p role="status" className={`mt-2 text-xs ${codeMessage.ok ? "text-emerald-700" : "text-red-600"}`}>{codeMessage.text}</p>}
+          {codeMessage && <p role="status" className={`mt-2 text-xs ${codeMessage.ok ? "text-[#166534]" : "text-red-600"}`}>{codeMessage.text}</p>}
         </form>
 
         {showDevAccounts && (

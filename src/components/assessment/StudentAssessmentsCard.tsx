@@ -16,7 +16,7 @@ export function StudentAssessmentsCard({ onOpen }: { onOpen: () => void }) {
   const next = waiting[0];
   return (
     <div data-testid="student-assessments-card" className="rounded-xl border border-[#CBD9F5] bg-[#F1F6FF] px-3.5 py-3 flex items-center gap-3">
-      {next ? <Clock aria-hidden="true" className="w-7 h-7 text-slate-600 shrink-0" /> : <CheckCircle2 aria-hidden="true" className="w-7 h-7 text-emerald-600 shrink-0" />}
+      {next ? <Clock aria-hidden="true" className="w-7 h-7 text-slate-600 shrink-0" /> : <CheckCircle2 aria-hidden="true" className="w-7 h-7 text-mastery-mastered shrink-0" />}
       <div className="min-w-0 flex-1">
         <h3 className="text-sm font-semibold text-tuklas-topbar leading-snug">{next ? `Upcoming: ${next.title}` : "Assessments"}</h3>
         <p className="text-xs text-slate-600 mt-0.5">

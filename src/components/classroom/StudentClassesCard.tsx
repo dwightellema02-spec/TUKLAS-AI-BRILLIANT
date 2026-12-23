@@ -64,7 +64,7 @@ export function JoinClassForm({ state }: { state: ClassesState }) {
           {busy ? "Joining…" : "Join"}
         </button>
       </form>
-      {message && <p role="status" className={`mt-2 text-sm ${message.ok ? "text-emerald-700" : "text-red-700"}`}>{message.text}</p>}
+      {message && <p role="status" className={`mt-2 text-sm ${message.ok ? "text-[#166534]" : "text-red-700"}`}>{message.text}</p>}
     </div>
   );
 }
