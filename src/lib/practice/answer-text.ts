@@ -19,6 +19,7 @@ export function answerText(question: { type?: string; questionData?: unknown } |
   if (Array.isArray(answer)) return answer.map((x) => asMath(String(x))).join(", ");
   if (typeof answer === "object") return Object.entries(answer as Record<string, unknown>).map(([left, right]) => `${asMath(left)} → ${asMath(String(right))}`).join(", ");
   const text = String(answer);
+  if (question?.type === "TRUE_FALSE") return /^true$/i.test(text) ? "True" : "False";
   const choice = (questionDataOf(question).choices ?? []).find((c: any) => c.id === text);
   return asMath(choice ? String(choice.text) : text);
 }

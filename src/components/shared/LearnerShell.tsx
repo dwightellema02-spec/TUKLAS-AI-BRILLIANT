@@ -22,7 +22,7 @@ import { SearchBox, SearchEntry } from "@/components/shared/shell/SearchBox";
 import { PAGE_BAR_SLOT } from "@/components/shared/shell/PageBar";
 import { useAuth } from "@/lib/auth/auth-context";
 import { getData } from "@/lib/api/get-data";
-import { openPageTutor } from "@/lib/ai/open-tutor";
+import { openPageTutor, useIsTutorOff } from "@/lib/ai/open-tutor";
 import { TutorRobot } from "@/components/ai/TutorRobot";
 
 /**
@@ -107,6 +107,7 @@ export function LearnerShell({
   footer?: ReactNode;
 }) {
   const { user, logout } = useAuth();
+  const tutorOff = useIsTutorOff();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [waiting, setWaiting] = useState<Array<Omit<BellItem, "onOpen"> & { path: string }>>([]);
@@ -149,18 +150,20 @@ export function LearnerShell({
   const navButton = (item: NavItem) => {
     const Icon = item.icon;
     const active = isActive(item, currentPath);
+    const off = !item.path && tutorOff;
     return (
       <button
         key={item.id}
         type="button"
         onClick={() => activate(item)}
+        disabled={off}
         aria-current={active ? "page" : undefined}
         className={`w-full flex items-center gap-4 px-5 h-[46px] [@media(min-height:900px)]:h-[54px] rounded-full text-[15px] transition-colors text-left ${
-          active ? "bg-tuklas-nav-active text-white font-semibold shadow-nav-active" : "text-blue-50/90 font-medium hover:bg-white/10 hover:text-white"
+          active ? "bg-tuklas-nav-active text-white font-semibold shadow-nav-active" : off ? "text-blue-100/55 font-medium" : "text-blue-50/90 font-medium hover:bg-white/10 hover:text-white"
         }`}
       >
         <Icon className="w-[21px] h-[21px] shrink-0" />
-        <span>{item.label}</span>
+        <span className="leading-tight">{item.label}{off && <span className="block text-xs font-normal">Not available in a test</span>}</span>
       </button>
     );
   };

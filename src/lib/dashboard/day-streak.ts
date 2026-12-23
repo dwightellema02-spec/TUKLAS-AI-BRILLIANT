@@ -24,13 +24,18 @@ export function whenText(iso: string | Date, now: Date = new Date()): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+/** Whole days from today to a date: 0 is today, 1 is tomorrow, below 0 is past. */
+export function daysUntil(iso: string | Date, now: Date = new Date()): number {
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  return Math.round((startOf(new Date(iso)) - startOf(now)) / 86400000);
+}
+
 /** "Due today", "Due in 2 days", "Due Oct 22" or "Was due Oct 10". Empty when there is no due date. */
 export function dueText(iso?: string | null, now: Date = new Date()): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const days = Math.round((startOf(d) - startOf(now)) / 86400000);
+  const days = daysUntil(d, now);
   const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   if (days < 0) return `Was due ${date}`;
   if (days === 0) return "Due today";

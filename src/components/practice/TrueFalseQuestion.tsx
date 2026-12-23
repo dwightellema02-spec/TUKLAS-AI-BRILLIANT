@@ -21,6 +21,7 @@ export function TrueFalseQuestion({ value, onChange, disabled = false, verdict =
             type="button"
             role="radio"
             aria-checked={isSelected}
+            data-testid={`tf-${option}`}
             disabled={disabled}
             onClick={() => onChange(option)}
             className={`h-14 px-4 rounded-xl border flex items-center justify-center gap-2.5 text-base font-semibold text-tuklas-topbar transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tuklas-accent-blue focus-visible:ring-offset-1 ${

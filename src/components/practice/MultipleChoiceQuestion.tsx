@@ -15,13 +15,14 @@ export function MultipleChoiceQuestion({ choices, value, onChange, disabled = fa
   return (
     <div className="space-y-2" role="radiogroup" aria-label="Choices">
       {choices.map((choice, index) => {
-        const isSelected = value === choice.id || value === choice.text;
+        const isSelected = value === (choice.id ?? choice.text);
         return (
           <button
             key={choice.id || index}
             type="button"
             role="radio"
             aria-checked={isSelected}
+            data-testid={`choice-${choice.id}`}
             disabled={disabled}
             onClick={() => onChange(choice.id)}
             className={`w-full min-h-[50px] px-3.5 py-2.5 rounded-xl border text-left flex items-center gap-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tuklas-accent-blue focus-visible:ring-offset-1 ${

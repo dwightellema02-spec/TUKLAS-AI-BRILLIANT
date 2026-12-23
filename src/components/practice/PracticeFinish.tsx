@@ -1,8 +1,8 @@
 import React, { ReactNode, useState } from "react";
-import { Award, BookOpen, Check, Eye, Sparkles, X } from "lucide-react";
+import { Award, BookOpen, Eye, Sparkles } from "lucide-react";
 import { LEVEL_NAME } from "@/components/adaptive/AdaptiveRecommendationCard";
+import { AnswerReview } from "@/components/practice/AnswerReview";
 import { Button } from "@/components/ui/Button";
-import { MathText } from "@/components/ui/MathText";
 import { answerText } from "@/lib/practice/answer-text";
 import { questionTypeLabel } from "@/lib/practice/question-types";
 
@@ -41,37 +41,21 @@ export function PracticeFinish({ review, questions, onReturn, returnLabel, child
       {children}
 
       {showReview && (
-        <section className="bg-white rounded-2xl border border-[#D9E2F5] shadow-card p-4 sm:p-5">
-          <h2 className="text-lg font-bold text-tuklas-topbar">Detailed Question Review</h2>
-          <ol className="mt-1 divide-y divide-[#E8EEFB]">
-            {(review.questions ?? []).map((item: any, idx: number) => {
-              const question = questions.find((q) => q.question?.id === item.questionId)?.question ?? item;
-              return (
-                <li key={item.questionId || idx} className="py-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-slate-600"><strong className="font-semibold text-tuklas-topbar">Question {idx + 1}</strong> • {questionTypeLabel(item.type)} • {LEVEL_NAME[item.difficulty as keyof typeof LEVEL_NAME] ?? item.difficulty}</p>
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold ${item.isCorrect ? "bg-[#DCFCE7] text-[#15803D]" : "bg-[#FEE2E2] text-[#B91C1C]"}`}>
-                      {item.isCorrect ? <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} /> : <X aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} />}
-                      {item.isCorrect ? "Correct" : "Incorrect"}
-                    </span>
-                  </div>
-                  <div className="mt-2 text-base"><MathText content={item.prompt} className="text-tuklas-topbar" /></div>
-                  <dl className="mt-3 grid sm:grid-cols-2 gap-2.5 text-[15px]">
-                    <div className="rounded-xl border border-[#D9E2F5] bg-[#F7F9FF] px-3.5 py-2.5">
-                      <dt className="text-[13px] text-slate-600">Your answer</dt>
-                      <dd className="font-medium"><MathText content={answerText(question, item.latestAttempt?.answer)} className="text-tuklas-topbar" /></dd>
-                    </div>
-                    <div className="rounded-xl border border-[#BBE7CA] bg-[#F0FBF4] px-3.5 py-2.5">
-                      <dt className="text-[13px] text-[#1F7A43]">Correct answer</dt>
-                      <dd className="font-medium"><MathText content={answerText(question, item.expectedAnswerDisplay)} className="text-tuklas-topbar" /></dd>
-                    </div>
-                  </dl>
-                  {item.explanation && <div className="mt-2.5 text-[15px]"><strong className="font-semibold text-tuklas-topbar">Explanation:</strong> <MathText content={item.explanation} /></div>}
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+        <AnswerReview
+          title="Detailed Question Review"
+          answers={(review.questions ?? []).map((item: any, i: number) => {
+            const question = questions.find((q) => q.question?.id === item.questionId)?.question ?? item;
+            return {
+              id: item.questionId || String(i),
+              detail: `${questionTypeLabel(item.type)} • ${LEVEL_NAME[item.difficulty as keyof typeof LEVEL_NAME] ?? item.difficulty}`,
+              prompt: item.prompt,
+              isCorrect: item.isCorrect,
+              yours: answerText(question, item.latestAttempt?.answer),
+              correct: answerText(question, item.expectedAnswerDisplay),
+              explanation: item.explanation,
+            };
+          })}
+        />
       )}
     </>
   );

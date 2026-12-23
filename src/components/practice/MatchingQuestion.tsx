@@ -22,7 +22,7 @@ export function MatchingQuestion({ leftItems = [], rightOptions = [], value = {}
             <span className="flex-1 min-w-0 text-base font-medium"><MathText content={asMath(left)} className="text-tuklas-topbar" /></span>
             <ArrowRight aria-hidden="true" className="w-4 h-4 text-slate-400 shrink-0" />
             <select
-              aria-label={`Match for ${left}`}
+              aria-label={`Match ${left}`}
               value={value[left] || ""}
               onChange={(e) => !disabled && onChange({ ...value, [left]: e.target.value })}
               disabled={disabled}

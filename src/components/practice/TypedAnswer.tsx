@@ -16,11 +16,14 @@ export interface TypedAnswerProps {
   number?: boolean;
   verdict?: Verdict;
   note?: ReactNode;
+  /** Shown after the box, for example "cm". */
+  unit?: string;
+  testId?: string;
   input?: InputHTMLAttributes<HTMLInputElement>;
 }
 
 /** The answer box of every typed question, with a few keys beside it. */
-export function TypedAnswer({ id, value, onChange, disabled = false, placeholder, keys, number = false, verdict = null, note, input }: TypedAnswerProps) {
+export function TypedAnswer({ id, value, onChange, disabled = false, placeholder, keys, number = false, verdict = null, note, unit, testId, input }: TypedAnswerProps) {
   const box = useRef<HTMLInputElement>(null);
   const text = String(value ?? "");
 
@@ -44,6 +47,7 @@ export function TypedAnswer({ id, value, onChange, disabled = false, placeholder
         <input
           ref={box}
           id={id}
+          data-testid={testId}
           type="text"
           autoComplete="off"
           value={text}
@@ -54,6 +58,7 @@ export function TypedAnswer({ id, value, onChange, disabled = false, placeholder
           className={`h-12 min-w-0 flex-1 basis-56 sm:max-w-[360px] px-3.5 rounded-lg border text-[17px] text-tuklas-topbar placeholder:text-slate-400 placeholder:text-[15px] focus:outline-none focus:border-tuklas-primary focus:ring-4 focus:ring-[#DCE8FF] ${verdict ? VERDICT_BOX[verdict] : "border-[#A9B8D6] bg-white disabled:bg-slate-50"}`}
           {...input}
         />
+        {unit && <span className="-ml-1 text-[15px] text-slate-600">{unit}</span>}
         {!disabled && (
           // The box keeps its cursor while the keys are used.
           <div role="group" aria-label="Answer keys" onMouseDown={(e) => e.preventDefault()} className="flex items-center gap-1.5 rounded-lg border border-[#D9E2F5] bg-[#F5F7FC] p-1.5">
