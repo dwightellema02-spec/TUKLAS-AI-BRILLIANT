@@ -1,81 +1,54 @@
-import React from "react";
-import { Clock, CheckCircle2, Award, BookOpen, Sparkles, ArrowRight } from "lucide-react";
+import React, { useState } from "react";
+import { Award, BookOpen, CircleCheck, History, Sparkles } from "lucide-react";
+import { Panel } from "@/components/ui/Panel";
 import type { TeacherActivityItemDTO } from "@/lib/teacher/teacher-types";
 
 export interface TeacherActivityTimelineProps {
   activities: TeacherActivityItemDTO[];
 }
 
+const FIRST = 5;
+
+const LOOK: Record<string, { icon: React.ReactNode; cls: string }> = {
+  PRACTICE_SUBMITTED: { icon: <Award />, cls: "bg-[#FEF3C7] text-[#92400E]" },
+  LESSON_PUBLISHED: { icon: <BookOpen />, cls: "bg-[#DDE9FE] text-tuklas-primary" },
+  LESSON_COMPLETED: { icon: <CircleCheck />, cls: "bg-[#DCFCE7] text-[#15803D]" },
+  MASTERY_IMPROVED: { icon: <CircleCheck />, cls: "bg-[#DCFCE7] text-[#15803D]" },
+};
+
+function timeAgo(iso: string): string {
+  const then = new Date(iso);
+  if (Number.isNaN(then.getTime())) return "Recently";
+  const s = Math.floor((Date.now() - then.getTime()) / 1000);
+  if (s < 60) return "Just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  if (s < 604800) return `${Math.floor(s / 86400)} d ago`;
+  return then.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** The latest events in the teacher's classes. */
 export function TeacherActivityTimeline({ activities }: TeacherActivityTimelineProps) {
-  const formatTimeAgo = (isoString: string) => {
-    try {
-      const date = new Date(isoString);
-      const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
-      if (diffSec < 60) return "Just now";
-      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-      if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
-      return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    } catch {
-      return "Recent";
-    }
-  };
-
-  const getIcon = (type: string) => {
-    switch (type) {
-      case "PRACTICE_SUBMITTED":
-        return <Award className="w-4 h-4 text-amber-500" />;
-      case "LESSON_PUBLISHED":
-        return <BookOpen className="w-4 h-4 text-teal-500" />;
-      case "MASTERY_IMPROVED":
-        return <CheckCircle2 className="w-4 h-4 text-emerald-500" />;
-      default:
-        return <Sparkles className="w-4 h-4 text-blue-500" />;
-    }
-  };
-
+  const [all, setAll] = useState(false);
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs mb-8">
-      <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-            Classroom Log
-          </span>
-          <h2 className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
-            Recent Class Activity
-          </h2>
-        </div>
-      </div>
-
-      {activities.length === 0 ? (
-        <div className="p-8 text-center text-xs text-slate-400">
-          No classroom events recorded yet.
-        </div>
-      ) : (
-        <div className="divide-y divide-slate-100 pt-1">
-          {activities.map((act) => (
-            <div key={act.id} className="py-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
-                  {getIcon(act.type)}
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-slate-900 block">
-                    {act.title}
-                  </span>
-                  <span className="text-[11px] text-slate-500 line-clamp-1">
-                    {act.description}
-                  </span>
-                </div>
-              </div>
-
-              <span className="text-[11px] text-slate-400 shrink-0">
-                {formatTimeAgo(act.timestamp)}
-              </span>
-            </div>
-          ))}
-        </div>
+    <Panel icon={<History />} title="Recent Class Activity">
+      {activities.length === 0 ? <p className="text-sm text-slate-600">Nothing has happened in your classes yet.</p> : (
+        <ul className="divide-y divide-[#E8EEFB]">
+          {(all ? activities : activities.slice(0, FIRST)).map((a) => {
+            const look = LOOK[a.type] ?? { icon: <Sparkles />, cls: "bg-[#DDE9FE] text-tuklas-primary" };
+            return (
+              <li key={a.id} className="py-3 first:pt-0 last:pb-0 flex items-start gap-3">
+                <span aria-hidden="true" className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 [&>svg]:w-[18px] [&>svg]:h-[18px] ${look.cls}`}>{look.icon}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-3"><span className="text-sm font-semibold text-tuklas-topbar">{a.title}</span><span className="text-[13px] text-slate-600 whitespace-nowrap">{timeAgo(a.timestamp)}</span></span>
+                  <span className="block mt-0.5 text-sm text-slate-600 leading-snug line-clamp-2">{a.description}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </div>
+      {activities.length > FIRST && <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className="mt-3 py-1 text-sm font-semibold text-tuklas-accent-blue hover:underline">{all ? "Show fewer" : `Show all ${activities.length}`}</button>}
+    </Panel>
   );
 }

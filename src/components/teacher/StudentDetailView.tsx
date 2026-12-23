@@ -1,19 +1,13 @@
-import React from "react";
-import {
-  ArrowLeft,
-  GraduationCap,
-  BookOpen,
-  Award,
-  AlertTriangle,
-  Compass,
-  CheckCircle2,
-  Clock,
-  ChevronRight,
-  TrendingUp,
-} from "lucide-react";
+import React, { ReactNode } from "react";
+import { Award, ChartNoAxesColumn, ClipboardCheck, Compass, GraduationCap, HeartHandshake, Target, TriangleAlert } from "lucide-react";
 import { MasteryBadge } from "@/components/mastery/MasteryBadge";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Chip, StaffHead } from "@/components/shared/shell/StaffPage";
+import { initialsOf } from "@/components/shared/shell/UserMenu";
+import { Panel } from "@/components/ui/Panel";
+import { StatTile } from "@/components/ui/StatTile";
+import { btnPrimary, tableWrap, td, th, tr } from "@/components/ui/styles";
+import { assessmentTypeLabel } from "@/lib/assessment/type-label";
+import { activityTitle, decisionName, mistakeName, plainReason } from "@/lib/teacher/plain-names";
 import type { StudentDetailDTO } from "@/lib/teacher/teacher-types";
 
 export interface StudentDetailViewProps {
@@ -21,266 +15,154 @@ export interface StudentDetailViewProps {
   onBack: () => void;
   onNavigateSkill?: (skillId: string) => void;
   onNavigateLesson?: (lessonId: string) => void;
+  /** Opens the page with the full evidence, the mistake patterns and the teacher's overrides. */
+  onOpenInsights?: () => void;
+  /** The AI Tutor's requests for help, shown under the support card. */
+  flags?: ReactNode;
 }
 
-export function StudentDetailView({
-  detail,
-  onBack,
-  onNavigateSkill,
-  onNavigateLesson,
-}: StudentDetailViewProps) {
-  const {
-    student,
-    currentLesson,
-    learningPathNodes,
-    masteries,
-    mistakePatterns,
-    adaptiveRecommendations,
-    recentPractice,
-    assessmentResults,
-    support,
-    tutorUse,
-  } = detail;
+const pill = "shrink-0 inline-flex items-center h-6 px-2.5 rounded-full text-xs font-semibold whitespace-nowrap";
+const empty = "text-sm text-slate-600";
+
+/** One learner as the teacher sees them: why they may need help, where they are, their skills, practice and tests. */
+export function StudentDetailView({ detail, onBack, onOpenInsights, flags }: StudentDetailViewProps) {
+  const { student, currentLesson, learningPathNodes, masteries, mistakePatterns, adaptiveRecommendations, recentPractice, assessmentResults, support, tutorUse } = detail;
+  const finished = learningPathNodes.filter((n) => n.state === "COMPLETED").length;
+  const strong = masteries.filter((m) => m.status === "PROFICIENT" || m.status === "MASTERED").length;
+  const skillName = (id?: string | null) => masteries.find((m) => m.skillId === id)?.skillTitle;
 
   return (
-    <div className="space-y-6">
-      {/* Back button */}
-      <div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          className="gap-2 text-slate-600 hover:text-slate-900 text-xs"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Students List</span>
-        </Button>
-      </div>
+    <div className="space-y-4 xl:space-y-5">
+      <StaffHead
+        crumbs={[{ label: "Students", path: "/teacher/students" }, { label: student.name }]}
+        onNavigate={onBack}
+        title={<span className="flex items-center gap-3.5"><span aria-hidden="true" className="w-12 h-12 rounded-full bg-white border border-[#C9D9F9] text-tuklas-primary text-base font-bold flex items-center justify-center shrink-0">{initialsOf(student.name)}</span>{student.name}</span>}
+        chips={<>
+          <Chip>{student.email}</Chip>
+          {student.classrooms.map((c) => <Chip key={c.id} icon={<GraduationCap />}>{c.name}</Chip>)}
+          {student.classrooms.length === 0 && <Chip>Grade {student.gradeLevel}</Chip>}
+        </>}
+        actions={onOpenInsights && <button type="button" onClick={onOpenInsights} className={btnPrimary}><ChartNoAxesColumn className="w-4 h-4" />Detailed Insights and Overrides</button>}
+      />
 
-      {/* Why this student may need support, with the evidence (Phase 36) */}
       {support && (
-        <div data-testid="student-support" className={`rounded-3xl border p-5 shadow-xs ${support.severity === "HIGH" ? "border-red-200 bg-red-50/40" : "border-amber-200 bg-amber-50/40"}`}>
-          <h2 className="text-sm font-black text-slate-900 mb-1">Why this student may need support</h2>
-          <ul className="text-xs text-slate-700 list-disc pl-4 space-y-0.5">{(support.evidence ?? [support.details]).map((e, i) => <li key={i}>{e}</li>)}</ul>
-          <p className="text-xs text-teal-800 font-medium mt-2">Suggested next step: {support.suggestedAction}</p>
-        </div>
+        <section data-testid="student-support" className={`rounded-2xl border shadow-card p-4 sm:p-5 ${support.severity === "HIGH" ? "border-[#F3C1BD] bg-[#FEF6F5]" : "border-[#F3D48B] bg-[#FFF8E6]"}`}>
+          <h2 className="flex items-center gap-2.5 text-[17px] sm:text-lg font-bold text-tuklas-topbar leading-tight"><HeartHandshake aria-hidden="true" className="w-[22px] h-[22px] shrink-0" />Why This Learner May Need Support</h2>
+          <ul className="mt-2.5 list-disc pl-5 space-y-1 text-[15px] text-slate-800 leading-snug marker:text-slate-400">{(support.evidence ?? [support.details]).map((e, i) => <li key={i}>{e}</li>)}</ul>
+          <p className="mt-3 rounded-xl border border-[#C9D9F9] bg-white px-4 py-3 text-[15px] text-[#1E3A8A] leading-snug"><b>Suggested next step:</b> {support.suggestedAction}</p>
+        </section>
       )}
+      {flags}
 
-      {/* Student Profile Card */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-teal-50 text-teal-700 font-black text-xl flex items-center justify-center shrink-0 border border-teal-100 shadow-2xs">
-              {student.name.charAt(0)}
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900">
-                {student.name}
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {student.email} • Grade {student.gradeLevel} Student
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 xl:gap-4">
+        <div className="max-sm:col-span-2 rounded-xl border border-[#D9E2F5] bg-white px-4 py-3.5 min-w-0">
+          <p className="text-sm font-medium text-tuklas-topbar">Current Lesson</p>
+          {currentLesson ? (
+            <>
+              <p className="mt-1.5 text-[15px] font-semibold text-tuklas-topbar leading-snug line-clamp-2" title={currentLesson.title}>{currentLesson.title}</p>
+              <p className="mt-2 flex items-center gap-2.5 text-sm text-slate-600">
+                <span aria-hidden="true" className="flex-1 h-2 rounded-full bg-[#DCE5F7] overflow-hidden"><span className="block h-full rounded-full bg-tuklas-primary" style={{ width: `${currentLesson.progressPercentage}%` }} /></span>
+                {currentLesson.progressPercentage}%
               </p>
-              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                {student.classrooms.map((c) => (
-                  <span
-                    key={c.id}
-                    className="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md"
-                  >
-                    {c.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {currentLesson && (
-            <div className="p-3.5 rounded-2xl bg-blue-50/80 border border-blue-200/80 space-y-1.5 shrink-0 max-w-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
-                Current Lesson
-              </span>
-              <p className="text-xs font-bold text-slate-900 line-clamp-1">
-                {currentLesson.title}
-              </p>
-              <div className="flex items-center gap-2">
-                <div className="w-24 bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                  <div
-                    className="bg-blue-600 h-1.5 rounded-full"
-                    style={{ width: `${currentLesson.progressPercentage}%` }}
-                  />
-                </div>
-                <span className="text-[10px] font-bold text-blue-700">
-                  {currentLesson.progressPercentage}%
-                </span>
-              </div>
-            </div>
-          )}
+            </>
+          ) : <p className="mt-1.5 text-sm text-slate-600">No open lesson right now.</p>}
         </div>
+        <StatTile className="bg-white!" label="Lessons Finished" value={`${finished} of ${learningPathNodes.length}`}>On the Learning Path</StatTile>
+        <StatTile className="bg-white!" label="Strong Skills" value={`${strong} of ${masteries.length}`}>Proficient or Mastered</StatTile>
+        <StatTile className="bg-white! max-sm:col-span-2" label="AI Tutor" value={tutorUse?.studentMessages ?? 0} testId="student-tutor-use">message{tutorUse?.studentMessages === 1 ? "" : "s"} in {tutorUse?.conversations ?? 0} conversation{tutorUse?.conversations === 1 ? "" : "s"}{tutorUse?.flaggedConversations ? `, ${tutorUse.flaggedConversations} asked for your help` : ""}</StatTile>
       </div>
 
-      {/* Grid: Masteries & Adaptive Recommendations */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Phase 10 Evidence-Based Skill Mastery */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <Award className="w-4 h-4 text-emerald-600" />
-              <h2 className="text-sm font-bold text-slate-900">
-                Evidence-Based Skill Mastery (Phase 10)
-              </h2>
-            </div>
-            <span className="text-xs text-slate-400">Multi-Signal</span>
-          </div>
-
-          <div className="space-y-3">
-            {masteries.map((m) => (
-              <div
-                key={m.skillId}
-                className="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-900">
-                    {m.skillTitle}
-                  </span>
-                  <MasteryBadge level={m.status} size="sm" />
-                </div>
-                {m.summary && (
-                  <p className="text-[11px] text-slate-500 line-clamp-2">
-                    {m.summary}
-                  </p>
-                )}
-                <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-200/60">
-                  <span>Accuracy: {m.accuracy}%</span>
-                  <span>{m.attemptCount} attempts</span>
-                  <span>Consistency: {m.consistencyScore}%</span>
-                </div>
+      <div className="grid grid-cols-1 gap-4 xl:gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start">
+        <div className="space-y-4 xl:space-y-5 min-w-0">
+          <Panel icon={<Award />} title="Skill Mastery">
+            {masteries.length === 0 ? <p className={empty}>No skill has been checked yet. Levels appear after the learner answers questions.</p> : (
+              <div className={tableWrap}>
+                <table className="w-full min-w-[600px]">
+                  <thead><tr><th className={th}>Skill</th><th className={th}>Level</th><th className={th}>Accuracy</th><th className={th}>Answers</th><th className={th}>Consistency</th></tr></thead>
+                  <tbody>
+                    {masteries.map((m) => (
+                      <tr key={m.skillId} className={tr}>
+                        <td className={`${td} font-medium leading-snug min-w-[200px]`}>{m.skillTitle}</td>
+                        <td className={td}><MasteryBadge level={m.status} size="sm" /></td>
+                        <td className={`${td} font-bold`}>{m.accuracy}%</td>
+                        <td className={td}>{m.attemptCount}</td>
+                        <td className={td}>{m.consistencyScore}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))}
-          </div>
+            )}
+          </Panel>
+
+          <Panel icon={<Target />} title="Recent Practice">
+            {recentPractice.length === 0 ? <p className={empty}>No practice set has been started yet.</p> : (
+              <div className={tableWrap}>
+                <table className="w-full min-w-[480px]">
+                  <thead><tr><th className={th}>Practice Set</th><th className={th}>Score</th><th className={th}>Status</th></tr></thead>
+                  <tbody>
+                    {recentPractice.map((p) => {
+                      const done = p.status === "COMPLETED";
+                      return (
+                        <tr key={p.id} className={tr}>
+                          <td className={`${td} font-medium leading-snug`}>{p.title}</td>
+                          <td className={`${td} whitespace-nowrap`}>{p.score.replace("/", " of ")}{done ? <b className="ml-2">{p.accuracy}%</b> : <span className="text-slate-600"> so far</span>}</td>
+                          <td className={td}><span className={`${pill} ${done ? "bg-[#DCFCE7] text-[#15803D]" : "bg-[#E8ECF4] text-slate-700"}`}>{done ? "Completed" : "Not finished"}</span></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
         </div>
 
-        {/* Phase 9 Adaptive Learning & Phase 8 Mistakes */}
-        <div className="space-y-6">
-          {/* Active Adaptive Recommendation */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Compass className="w-4 h-4 text-teal-600" />
-                <h2 className="text-sm font-bold text-slate-900">
-                  Adaptive Guidance (Phase 9)
-                </h2>
-              </div>
-              <span className="text-xs text-slate-400">Live Calibration</span>
-            </div>
-
-            {adaptiveRecommendations.length === 0 ? (
-              <p className="text-xs text-slate-400 py-3">
-                No active adaptive recommendation for this student.
-              </p>
-            ) : (
-              adaptiveRecommendations.slice(0, 2).map((rec) => (
-                <div
-                  key={rec.id}
-                  className="p-3.5 rounded-2xl border border-teal-100 bg-teal-50/40 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-900">
-                      {rec.skillTitle || "Active Skill"}
-                    </span>
-                    <Badge variant="info" className="text-[10px]">
-                      {rec.decisionType.replace(/_/g, " ")}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-slate-600">
-                    {rec.reason}
-                  </p>
-                  <p className="text-[11px] text-teal-700 font-semibold">
-                    Suggested: {rec.recommendedActivityTitle || rec.recommendedActivityType}
-                  </p>
-                </div>
-              ))
+        <div className="space-y-4 xl:space-y-5 min-w-0">
+          <Panel icon={<Compass />} title="Suggested Next Step">
+            {adaptiveRecommendations.length === 0 ? <p className={empty}>There is no recommendation for this learner yet.</p> : (
+              <ul className="space-y-2.5">
+                {adaptiveRecommendations.slice(0, 2).map((rec) => (
+                  <li key={rec.id} className="rounded-xl border border-[#C9D9F9] bg-[#F8FAFF] px-4 py-3">
+                    <p className="text-[15px] font-semibold text-tuklas-topbar leading-snug">{rec.skillTitle || skillName(rec.skillId) || rec.lessonTitle || "Current skill"}</p>
+                    <span className={`${pill} mt-1.5 bg-[#DDE9FE] text-[#1E40AF]`}>{decisionName(rec.decisionType)}</span>
+                    <p className="mt-1.5 text-sm text-slate-700 leading-snug">{plainReason(rec.reason)}</p>
+                    <p className="mt-1.5 text-sm text-tuklas-topbar leading-snug"><b className="font-semibold">Activity:</b> {activityTitle(rec)}</p>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+          </Panel>
 
-          {/* Phase 8 Common Mistakes */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600" />
-                <h2 className="text-sm font-bold text-slate-900">
-                  Observed Misconceptions (Phase 8)
-                </h2>
-              </div>
-              <span className="text-xs text-slate-400">AI Analyzer</span>
-            </div>
+          <Panel icon={<TriangleAlert />} title="Mistake Patterns">
+            {mistakePatterns.length === 0 ? <p className={empty}>No repeated mistake has been found.</p> : (
+              <ul className="space-y-2.5">
+                {mistakePatterns.map((m) => (
+                  <li key={m.category} className="rounded-xl border border-[#F3D48B] bg-[#FFFBF0] px-4 py-3">
+                    <div className="flex items-start justify-between gap-3"><p className="text-[15px] font-semibold text-tuklas-topbar leading-snug">{mistakeName(m.category)}</p><span className={`${pill} bg-[#FEF3C7] text-[#92400E]`}>{m.count} time{m.count === 1 ? "" : "s"}</span></div>
+                    {m.suggestedRemediation && <p className="mt-1 text-sm text-slate-700 leading-snug">{m.suggestedRemediation}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
 
-            {mistakePatterns.length === 0 ? (
-              <p className="text-xs text-slate-400 py-3">
-                No recurring mistake patterns detected.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {mistakePatterns.map((mp, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-xl border border-amber-200/80 bg-amber-50/30 space-y-1 text-xs"
-                  >
-                    <div className="flex items-center justify-between font-bold text-slate-800">
-                      <span>{mp.categoryLabel}</span>
-                      <span className="text-amber-700 font-semibold">
-                        {mp.count} occurrences
-                      </span>
+          <Panel testId="student-assessments" icon={<ClipboardCheck />} title="Assessments">
+            {(assessmentResults ?? []).length === 0 ? <p className={empty}>No assessment has been finished yet.</p> : (
+              <ul className="divide-y divide-[#E8EEFB]">
+                {assessmentResults.map((a) => (
+                  <li key={a.assessmentId} className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold text-tuklas-topbar leading-snug">{a.title}</p>
+                      <p className="mt-0.5 text-sm text-slate-600">{assessmentTypeLabel(a.type)} • {new Date(a.submittedAt).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</p>
                     </div>
-                    {mp.suggestedRemediation && (
-                      <p className="text-[11px] text-slate-600">
-                        {mp.suggestedRemediation}
-                      </p>
-                    )}
-                  </div>
+                    <p className="text-right shrink-0"><span className="block text-lg font-bold text-tuklas-topbar leading-snug">{a.scorePercent}%</span><span className={`text-[13px] font-medium ${a.isPassed ? "text-[#15803D]" : "text-[#92400E]"}`}>{a.isPassed ? "Passed" : "Below pass mark"}</span></p>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </div>
+          </Panel>
         </div>
-      </div>
-
-      {/* Recent Practice Performance */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs">
-        <h2 className="text-sm font-bold text-slate-900 mb-3">
-          Recent Practice History
-        </h2>
-        {(assessmentResults ?? []).length > 0 && (
-          <div data-testid="student-assessments" className="mb-4">
-            <h3 className="text-sm font-bold text-slate-900 mb-2">Assessments</h3>
-            <ul className="divide-y divide-slate-100 text-xs">
-              {assessmentResults.map((a) => (
-                <li key={a.assessmentId} className="py-1.5 flex justify-between gap-3"><span>{a.title}<span className="text-slate-400"> · {a.type.replace("_", "-").toLowerCase()} · {new Date(a.submittedAt).toLocaleDateString()}</span></span><span className="font-bold">{Math.round(a.scorePercent)}%{a.isPassed ? "" : " (below pass mark)"}</span></li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {tutorUse && tutorUse.conversations > 0 && (
-          <p data-testid="student-tutor-use" className="text-xs text-slate-600 mb-3">AI tutor: {tutorUse.studentMessages} message{tutorUse.studentMessages === 1 ? "" : "s"} across {tutorUse.conversations} conversation{tutorUse.conversations === 1 ? "" : "s"}{tutorUse.flaggedConversations > 0 ? `, ${tutorUse.flaggedConversations} flagged for you` : ""}.</p>
-        )}
-        {recentPractice.length === 0 ? (
-          <p className="text-xs text-slate-400">No practice sets completed yet.</p>
-        ) : (
-          <div className="divide-y divide-slate-100 text-xs">
-            {recentPractice.map((rp) => (
-              <div key={rp.id} className="py-2.5 flex items-center justify-between">
-                <div>
-                  <span className="font-bold text-slate-800 block">{rp.title}</span>
-                  <span className="text-[11px] text-slate-400">Score: {rp.score}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge variant={rp.accuracy >= 75 ? "success" : "warning"} className="text-[10px]">
-                    {rp.accuracy}%
-                  </Badge>
-                  <span className="text-slate-500 capitalize">{rp.status.toLowerCase()}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );

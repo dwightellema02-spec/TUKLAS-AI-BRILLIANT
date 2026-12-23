@@ -74,7 +74,7 @@ export function StudentTable({ students, total, page, totalPages, search, onSear
                       <span className="min-w-[128px] leading-snug"><span className="block font-semibold text-slate-900">{st.name}</span><span className="block text-[13px] text-slate-600 break-words">{st.email}</span></span>
                     </span>
                   </td>
-                  {!hideClass && <td className={td}>{st.classrooms.map((c) => c.name).join(", ") || "No class"}</td>}
+                  {!hideClass && <td className={`${td} min-w-[130px]`}>{st.classrooms.map((c) => c.name).join(", ") || "No class"}</td>}
                   <td className={`${td} min-w-[170px] max-w-[240px]`}>
                     {st.currentLesson ? (
                       <>

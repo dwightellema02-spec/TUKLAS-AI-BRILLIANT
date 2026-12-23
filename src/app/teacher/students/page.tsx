@@ -1,16 +1,15 @@
 import React, { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth/auth-context";
 import { StudentTable } from "@/components/teacher";
-import { Button } from "@/components/ui/Button";
-import { Users, ArrowLeft, Loader2, RotateCcw } from "lucide-react";
+import { StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
+import { noteError } from "@/components/ui/styles";
 import type { StudentListItemDTO } from "@/lib/teacher/teacher-types";
 
 export interface TeacherStudentsPageProps {
   onNavigate?: (path: string) => void;
 }
 
+/** All learners in the teacher's classes. */
 export default function TeacherStudentsPage({ onNavigate }: TeacherStudentsPageProps) {
-  const { user } = useAuth();
   const [students, setStudents] = useState<StudentListItemDTO[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -60,50 +59,15 @@ export default function TeacherStudentsPage({ onNavigate }: TeacherStudentsPageP
   };
 
   return (
-    <div className="min-h-[calc(100vh-140px)] bg-slate-50/70">
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header Breadcrumb */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => handleNav("/teacher")}
-              className="gap-2 text-slate-600 text-xs"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to Dashboard</span>
-            </Button>
-          </div>
+    <StaffPage>
+      <StaffHead title="Students" text="See each learner's current lesson, accuracy, mastery and last activity. Open a learner to see the evidence behind their results." />
+      {error && (
+        <div role="alert" className={`${noteError} mt-4 flex items-center justify-between gap-3`}>
+          <span>{error}</span>
+          <button type="button" onClick={() => fetchStudents(page, search)} className="shrink-0 min-h-[34px] px-3 rounded-lg border border-[#F3C1BD] bg-white font-semibold hover:bg-[#FEF3F2]">Try again</button>
         </div>
-
-        {/* Page Title */}
-        <div className="mb-6 space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            Authorized Students
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
-            Monitor learning progress, evidence-based mastery states, and active interventions across your assigned classes.
-          </p>
-        </div>
-
-        {/* Error State */}
-        {error && (
-          <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between mb-6">
-            <span>{error}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fetchStudents(page, search)}
-              className="text-xs"
-            >
-              Retry
-            </Button>
-          </div>
-        )}
-
-        {/* Students Table */}
+      )}
+      <div className="mt-5">
         <StudentTable
           students={students}
           total={total}
@@ -116,6 +80,6 @@ export default function TeacherStudentsPage({ onNavigate }: TeacherStudentsPageP
           loading={loading}
         />
       </div>
-    </div>
+    </StaffPage>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { TutorRobot } from "@/components/ai/TutorRobot";
 
 interface TutorFlag {
   conversationId: string;
@@ -37,17 +37,17 @@ export function TutorFlagsCard({ studentId }: { studentId: string }) {
   if (!flags || flags.length === 0) return null;
 
   return (
-    <section className="bg-amber-50 border border-amber-200 rounded-2xl p-5 mt-6" aria-label="AI Tutor needs your help">
-      <div className="flex items-center gap-2 mb-2">
-        <AlertTriangle className="w-4 h-4 text-amber-600" />
-        <h2 className="text-sm font-bold text-amber-900">The AI Tutor asked for your help</h2>
-      </div>
-      <ul className="space-y-3">
+    <section aria-label="AI Tutor needs your help" className="rounded-2xl border border-[#F3D48B] bg-[#FFF8E6] shadow-card p-4 sm:p-5">
+      <h2 className="flex items-center gap-3 text-[17px] sm:text-lg font-bold text-tuklas-topbar leading-tight"><TutorRobot className="w-9 h-9 shrink-0" />The AI Tutor Asked for Your Help</h2>
+      <ul className="mt-2 divide-y divide-[#F3E3B8]">
         {flags.map((f) => (
-          <li key={f.conversationId} className="text-xs text-amber-900">
-            <p className="font-semibold">{f.reasons.join("; ")}</p>
+          <li key={f.conversationId} className="py-3 last:pb-0 text-sm text-slate-800 leading-snug">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+              <p className="font-semibold text-tuklas-topbar">{f.reasons.join("; ")}</p>
+              <p className="text-[13px] text-slate-600">{new Date(f.updatedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+            </div>
             {Object.keys(f.mistakePatterns).length > 0 && (
-              <p className="text-amber-800">
+              <p className="mt-1">
                 Mistake patterns:{" "}
                 {Object.entries(f.mistakePatterns)
                   .map(([k, n]) => `${PATTERN_LABELS[k] ?? k} (${n})`)
@@ -55,9 +55,8 @@ export function TutorFlagsCard({ studentId }: { studentId: string }) {
               </p>
             )}
             {f.recentStudentMessages.length > 0 && (
-              <p className="text-amber-800 italic">Recent messages: {f.recentStudentMessages.map((m) => `"${m}"`).join(" ")}</p>
+              <p className="mt-1 text-slate-700">Recent messages: {f.recentStudentMessages.map((m) => `"${m}"`).join(" ")}</p>
             )}
-            <p className="text-[11px] text-amber-700">{new Date(f.updatedAt).toLocaleString()}</p>
           </li>
         ))}
       </ul>
