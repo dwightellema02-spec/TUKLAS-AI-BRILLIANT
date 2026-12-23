@@ -1,27 +1,21 @@
 import React from "react";
 import { MathText } from "@/components/ui/MathText";
+import { asMath } from "@/lib/practice/answer-text";
+import { VERDICT_BOX, Verdict } from "./TypedAnswer";
 
 export interface MultipleChoiceQuestionProps {
   choices: Array<{ id: string; text: string }>;
   value: string;
   onChange: (val: string) => void;
   disabled?: boolean;
+  verdict?: Verdict;
 }
 
-export function MultipleChoiceQuestion({
-  choices,
-  value,
-  onChange,
-  disabled = false,
-}: MultipleChoiceQuestionProps) {
-  const letters = ["A", "B", "C", "D", "E", "F"];
-
+export function MultipleChoiceQuestion({ choices, value, onChange, disabled = false, verdict = null }: MultipleChoiceQuestionProps) {
   return (
-    <div className="space-y-3" role="radiogroup" aria-label="Multiple choice options">
+    <div className="space-y-2" role="radiogroup" aria-label="Choices">
       {choices.map((choice, index) => {
         const isSelected = value === choice.id || value === choice.text;
-        const letter = letters[index % letters.length];
-
         return (
           <button
             key={choice.id || index}
@@ -30,24 +24,14 @@ export function MultipleChoiceQuestion({
             aria-checked={isSelected}
             disabled={disabled}
             onClick={() => onChange(choice.id)}
-            className={`w-full p-4 rounded-xl border text-left flex items-center gap-3 transition-all cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-1 ${
-              isSelected
-                ? "border-teal-600 bg-teal-50/70 text-teal-950 font-medium shadow-xs"
-                : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 text-slate-800"
-            } ${disabled ? "opacity-75 cursor-not-allowed" : ""}`}
+            className={`w-full min-h-[50px] px-3.5 py-2.5 rounded-xl border text-left flex items-center gap-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tuklas-accent-blue focus-visible:ring-offset-1 ${
+              isSelected ? (verdict ? VERDICT_BOX[verdict] : "border-tuklas-primary bg-[#EAF1FE]") : `border-[#D9E2F5] bg-white ${disabled ? "opacity-70" : "hover:border-[#A9C3F7] hover:bg-[#F7F9FF]"}`
+            }`}
           >
-            <div
-              className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
-                isSelected
-                  ? "bg-teal-600 text-white"
-                  : "bg-slate-100 text-slate-600 border border-slate-200"
-              }`}
-            >
-              {letter}
-            </div>
-            <div className="text-sm sm:text-base flex-1">
-              <MathText content={choice.text} />
-            </div>
+            <span className={`w-7 h-7 rounded-full border flex items-center justify-center text-[13px] font-semibold shrink-0 ${isSelected ? "bg-tuklas-primary border-tuklas-primary text-white" : "bg-white border-[#A9B8D6] text-slate-600"}`}>
+              {String.fromCharCode(65 + (index % 26))}
+            </span>
+            <span className="text-[15px] sm:text-base flex-1 min-w-0"><MathText content={asMath(choice.text)} className="text-tuklas-topbar" /></span>
           </button>
         );
       })}

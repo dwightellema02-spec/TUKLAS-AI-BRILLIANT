@@ -1,27 +1,25 @@
-import React, { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth/auth-context";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import { MathText } from "@/components/ui/MathText";
-import { QuestionRenderer } from "@/components/practice/QuestionRenderer";
+import React, { useState, useEffect, useRef } from "react";
+import { AlertCircle, Bot, CheckCircle2, ChevronRight, Lightbulb, RotateCcw } from "lucide-react";
+import { LEVEL_NAME } from "@/components/adaptive/AdaptiveRecommendationCard";
 import { AITutorPanel } from "@/components/ai/AITutorPanel";
-import { AITutorHintButton } from "@/components/ai/AITutorHintButton";
 import { StudentInsightCard } from "@/components/insights/StudentInsightCard";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  AlertCircle,
-  RotateCcw,
-  Sparkles,
-  Award,
-  ChevronRight,
-  BookOpen,
-  Eye,
-  Check,
-  X,
-  Target,
-} from "lucide-react";
+import { CurrentSessionCard } from "@/components/practice/CurrentSessionCard";
+import { HintCards } from "@/components/practice/HintCards";
+import { Mistake, MistakeAnalyzerCard } from "@/components/practice/MistakeAnalyzerCard";
+import { PracticeBar } from "@/components/practice/PracticeBar";
+import { PracticeFinish } from "@/components/practice/PracticeFinish";
+import { PracticeHistoryCard, PracticeSessionItem, QuestionTypesCard } from "@/components/practice/PracticeSideCards";
+import { QuestionRenderer } from "@/components/practice/QuestionRenderer";
+import { Outcome, QuestionSteps } from "@/components/practice/QuestionSteps";
+import { Button } from "@/components/ui/Button";
+import { MathText } from "@/components/ui/MathText";
+import { PageState } from "@/components/ui/PageState";
+import { useOpenTutor } from "@/lib/ai/open-tutor";
+import { getData } from "@/lib/api/get-data";
+import type { SkillMasteryDTO } from "@/lib/mastery/mastery-types";
+import { answerText } from "@/lib/practice/answer-text";
+import { questionTypeLabel } from "@/lib/practice/question-types";
+import { useHints } from "@/lib/practice/use-hints";
 
 export interface StudentPracticePageProps {
   practiceSetId: string;
@@ -32,7 +30,6 @@ export default function StudentPracticePage({
   practiceSetId,
   onNavigate,
 }: StudentPracticePageProps) {
-  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<any>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -41,15 +38,37 @@ export default function StudentPracticePage({
   const [lastResult, setLastResult] = useState<any>(null);
   const [isCompleted, setIsCompleted] = useState(false);
   const [reviewData, setReviewData] = useState<any>(null);
-  const [showReview, setShowReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isAITutorOpen, setIsAITutorOpen] = useState(false);
   const [sessionInsight, setSessionInsight] = useState<any>(null);
+
+  // What the screen shows beside the question
+  const [outcomes, setOutcomes] = useState<Record<number, Outcome>>({});
+  const [mistake, setMistake] = useState<Mistake | null>(null);
+  const [startedAt, setStartedAt] = useState(() => Date.now());
+  const [history, setHistory] = useState<PracticeSessionItem[] | null>(null);
+  const [mastery, setMastery] = useState<SkillMasteryDTO[]>([]);
+  const [term, setTerm] = useState("");
+  const [maxHints, setMaxHints] = useState(3);
+  const topRef = useRef<HTMLDivElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
 
   const handleNav = (path: string) => {
     if (onNavigate) onNavigate(path);
     else window.location.pathname = path;
   };
+
+  const loadProgress = () => {
+    getData<PracticeSessionItem[]>("/api/student/practice-history").then((rows) => setHistory(rows ?? []));
+    getData<SkillMasteryDTO[]>("/api/student/mastery").then((rows) => setMastery(rows ?? []));
+  };
+
+  useEffect(() => {
+    loadProgress();
+    getData<any>("/api/student/learning-path").then((path) => setTerm(path?.curriculum?.term ?? ""));
+    getData<any>("/api/ai/settings").then((settings) => setMaxHints(settings?.maxHintLevel ?? 3));
+    import("@/lib/practice/spot-slip").catch(() => {}); // ready before the first wrong answer
+  }, []);
 
   // Start or resume practice session
   useEffect(() => {
@@ -72,6 +91,9 @@ export default function StudentPracticePage({
 
         const sess = json.data;
         setSession(sess);
+        setStartedAt(Date.now());
+        setOutcomes({});
+        setMistake(null);
 
         // Find first uncompleted question
         const questions: any[] = sess.questions || [];
@@ -135,6 +157,7 @@ export default function StudentPracticePage({
       }
 
       setLastResult(json.data);
+      showResult(json.data);
     } catch (err: any) {
       setError(err.message || "Failed to submit answer.");
     } finally {
@@ -142,10 +165,35 @@ export default function StudentPracticePage({
     }
   };
 
+  /** Marks the question and, after a wrong answer, fills the Mistake Analyzer card. */
+  const showResult = (result: any) => {
+    const index = currentQuestionIndex;
+    if (result.isCorrect || !result.allowRetry) setOutcomes((all) => ({ ...all, [index]: result.isCorrect ? "right" : "missed" }));
+    if (result.isCorrect) return setMistake(null);
+    const card: Mistake = {
+      answer: answerText(currentQuestion, studentAnswer),
+      feedback: String(result.feedback ?? "").replace(/^(Not quite|Incorrect)[.!:]?\s*/i, ""),
+      attemptNumber: result.attemptNumber,
+      maxAttempts: result.maxAttempts,
+      canRetry: result.allowRetry,
+      explanation: result.explanation,
+      expected: result.expectedAnswerDisplay && answerText(currentQuestion, result.expectedAnswerDisplay),
+    };
+    setMistake(card);
+    import("@/lib/practice/spot-slip")
+      .then(({ spotSlip }) => {
+        const slip = spotSlip(currentQuestion, studentAnswer);
+        if (slip) setMistake((now) => (now === card ? { ...card, slip } : now));
+      })
+      .catch(() => {}); // the card is complete without the name of the mistake
+  };
+
   // Next question
   const handleNextQuestion = () => {
     setLastResult(null);
     setStudentAnswer(null);
+    setMistake(null);
+    setOutcomes((all) => (all[currentQuestionIndex] ? all : { ...all, [currentQuestionIndex]: "missed" }));
 
     if (currentQuestionIndex < totalQuestions - 1) {
       setCurrentQuestionIndex((prev) => prev + 1);
@@ -172,6 +220,7 @@ export default function StudentPracticePage({
         const json = await res.json();
         setReviewData(json.data);
         setIsCompleted(true);
+        loadProgress();
 
         // Fetch latest learning insight for student
         const token = localStorage.getItem("tuklas_token");
@@ -193,406 +242,179 @@ export default function StudentPracticePage({
     }
   };
 
+  const leave = () => handleNav(session?.lessonId ? `/student/lessons/${session.lessonId}` : "/student/learning-path");
+  const showsQuestion = !loading && !!currentQuestion && !(isCompleted && reviewData);
+  const isAnswered = lastResult !== null;
+  const isCorrect = lastResult?.isCorrect;
+
+  const help = useHints({ questionId: currentQuestion?.id, lessonId: session?.lessonId, practiceSessionId: session?.id, max: maxHints });
+  useOpenTutor(showsQuestion ? () => setIsAITutorOpen(true) : null);
+
+  // Keep the result in view after checking, and the top of the question in view after going on.
+  useEffect(() => {
+    if (lastResult) resultRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [lastResult, mistake]);
+  useEffect(() => {
+    if (currentQuestionIndex > 0 && (topRef.current?.getBoundingClientRect().top ?? 100) < 60) topRef.current?.scrollIntoView({ block: "start" });
+  }, [currentQuestionIndex]);
+
+  const title = `Practice: ${String(session?.practiceSet?.title ?? "Practice Set").replace(/^Practice:\s*/i, "")}`;
+
   if (loading) {
     return (
-      <div className="py-24 text-center max-w-md mx-auto px-4">
-        <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-3 animate-pulse">
-          <Target className="w-6 h-6" />
-        </div>
-        <p className="text-sm text-slate-600">Loading practice session...</p>
-      </div>
+      <>
+        <PracticeBar term={term} place={isCompleted || currentQuestionIndex > 0 ? "NEXT" : "THINK"} />
+        <PageState loading title={session ? "Adding up your answers" : "Opening your practice set"} />
+      </>
     );
   }
 
   if (error && !session) {
-    return (
-      <div className="py-16 max-w-md mx-auto px-4 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4 border border-red-200">
-          <AlertCircle className="w-8 h-8" />
-        </div>
-        <h1 className="text-xl font-bold text-slate-900 mb-2">Practice Unavailable</h1>
-        <p className="text-sm text-slate-600 mb-6">{error}</p>
-        <Button variant="outline" onClick={() => handleNav("/student/learning-path")}>
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          <span>Return to Learning Path</span>
-        </Button>
-      </div>
-    );
+    return <PageState icon={<AlertCircle />} title="Practice Unavailable" text={error} action={<Button variant="primary" onClick={() => handleNav("/student/learning-path")}>Return to Learning Path</Button>} />;
   }
 
-  // -------------------------------------------------------------
-  // COMPLETION & SUMMARY SCREEN
-  // -------------------------------------------------------------
   if (isCompleted && reviewData) {
-    const isPassing = reviewData.accuracy >= 75;
-
     return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-10 shadow-xs text-center space-y-6">
-          <div
-            className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-xs ${
-              isPassing ? "bg-teal-50 text-teal-600 border border-teal-200" : "bg-amber-50 text-amber-600 border border-amber-200"
-            }`}
-          >
-            {isPassing ? <Award className="w-8 h-8" /> : <Sparkles className="w-8 h-8" />}
+      <div className="px-4 lg:px-6 xl:px-7 py-4 lg:py-6">
+        <PracticeBar term={term} place="NEXT" noMistake={reviewData.accuracy === 100} />
+        <div className="max-w-[1480px] mx-auto grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start">
+          <div className="space-y-5 min-w-0">
+            <h1 className="text-xl sm:text-[22px] font-bold text-tuklas-topbar leading-tight">{title}</h1>
+            <PracticeFinish review={reviewData} questions={session?.questions ?? []} onReturn={leave} returnLabel={session?.lessonId ? "Return to Lesson" : "Return to Learning Path"}>
+              {sessionInsight && (
+                <StudentInsightCard
+                  insight={sessionInsight}
+                  onReviewLesson={(lId) => {
+                    if (lId || session?.lessonId) {
+                      handleNav(`/student/lessons/${lId || session.lessonId}`);
+                    }
+                  }}
+                  onPracticeAgain={() => {
+                    window.location.reload();
+                  }}
+                />
+              )}
+            </PracticeFinish>
           </div>
-
-          <div className="space-y-2">
-            <Badge variant="outline" className="text-xs">
-              {reviewData.practiceSetTitle || "Practice Set"}
-            </Badge>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Practice Complete!
-            </h1>
-            <p className="text-sm text-slate-600 max-w-md mx-auto">
-              Every attempt has been permanently recorded to guide your personalized learning progression.
-            </p>
-          </div>
-
-          {/* Score Cards Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-2">
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                Score
-              </span>
-              <span className="text-2xl font-extrabold text-slate-900">
-                {reviewData.score}%
-              </span>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                Accuracy
-              </span>
-              <span className="text-2xl font-extrabold text-teal-600">
-                {reviewData.accuracy}%
-              </span>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                Correct
-              </span>
-              <span className="text-2xl font-extrabold text-emerald-600">
-                {reviewData.correctAnswers}
-              </span>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
-                Questions
-              </span>
-              <span className="text-2xl font-extrabold text-slate-700">
-                {reviewData.totalQuestions}
-              </span>
-            </div>
-          </div>
-
-          {/* AI Learning Insight */}
-          {sessionInsight && (
-            <div className="text-left py-1">
-              <StudentInsightCard
-                insight={sessionInsight}
-                onReviewLesson={(lId) => {
-                  if (lId || session?.lessonId) {
-                    handleNav(`/student/lessons/${lId || session.lessonId}`);
-                  }
-                }}
-                onPracticeAgain={() => {
-                  window.location.reload();
-                }}
-              />
-            </div>
-          )}
-
-          {/* Action buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            <Button
-              variant="outline"
-              onClick={() => setShowReview(!showReview)}
-              className="w-full sm:w-auto"
-            >
-              <Eye className="w-4 h-4 mr-2" />
-              <span>{showReview ? "Hide Answer Review" : "Review All Answers"}</span>
-            </Button>
-
-            <Button
-              variant="primary"
-              onClick={() => {
-                if (session?.lessonId) {
-                  handleNav(`/student/lessons/${session.lessonId}`);
-                } else {
-                  handleNav("/student/learning-path");
-                }
-              }}
-              className="w-full sm:w-auto"
-            >
-              <BookOpen className="w-4 h-4 mr-2" />
-              <span>Return to Lesson</span>
-            </Button>
+          <div className="space-y-5 min-w-0">
+            <PracticeHistoryCard sessions={history} onOpen={(id) => (id === practiceSetId ? window.location.reload() : handleNav(`/student/practice/${id}`))} />
+            <QuestionTypesCard />
           </div>
         </div>
-
-        {/* Detailed Question Review List */}
-        {showReview && (
-          <div className="mt-8 space-y-4">
-            <h2 className="text-lg font-bold text-slate-900 px-1">
-              Detailed Question Review
-            </h2>
-
-            {reviewData.questions?.map((item: any, idx: number) => {
-              const isCorrect = item.isCorrect;
-
-              return (
-                <div
-                  key={item.questionId || idx}
-                  className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center">
-                        {idx + 1}
-                      </span>
-                      <Badge variant="outline" className="text-[10px]">
-                        {item.type}
-                      </Badge>
-                      <Badge variant="outline" className="text-[10px]">
-                        {item.difficulty}
-                      </Badge>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {isCorrect ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <Check className="w-3.5 h-3.5 stroke-[2.5]" /> Correct
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200">
-                          <X className="w-3.5 h-3.5 stroke-[2.5]" /> Incorrect
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="text-sm font-medium text-slate-900 leading-relaxed">
-                    <MathText content={item.prompt} />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
-                        Your Submitted Answer
-                      </span>
-                      <div className="font-mono text-slate-800">
-                        {item.latestAttempt?.answer ? String(item.latestAttempt.answer) : "None"}
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-teal-50/60 border border-teal-200/80">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800 block mb-1">
-                        Correct Answer
-                      </span>
-                      <div className="font-mono text-teal-950 font-semibold">
-                        {item.expectedAnswerDisplay}
-                      </div>
-                    </div>
-                  </div>
-
-                  {item.explanation && (
-                    <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200 text-xs text-slate-600 leading-relaxed space-y-1">
-                      <span className="font-semibold text-slate-700 block">Explanation:</span>
-                      <MathText content={item.explanation} />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
     );
   }
 
-  // -------------------------------------------------------------
-  // ACTIVE QUESTION PRACTICE VIEW
-  // -------------------------------------------------------------
   if (!currentQuestion) {
-    return (
-      <div className="py-16 text-center text-slate-500">
-        No questions available in this practice set.
-      </div>
-    );
+    return <PageState icon={<Lightbulb />} title="No questions in this practice set yet" text="Your teacher has not added questions to it." action={<Button variant="primary" onClick={leave}>Go back</Button>} />;
   }
 
-  const progressPercent = totalQuestions > 0 ? Math.round(((currentQuestionIndex + 1) / totalQuestions) * 100) : 0;
-  const isAnswered = lastResult !== null;
-  const isCorrect = lastResult?.isCorrect;
-  const canRetry = lastResult?.allowRetry;
+  const isEmpty = studentAnswer === null || studentAnswer === undefined || studentAnswer === "";
+  const canRetry = isAnswered && lastResult.allowRetry;
+  const nextLabel = currentQuestionIndex < totalQuestions - 1 ? "Next Question" : "Finish Practice";
+  const marks = Object.values(outcomes);
+  const skill = mastery.find((m) => m.skillId === (currentQuestion.skillId ?? session?.skillId)) ?? null;
+  const next = (
+    <Button variant={canRetry ? "outline" : "primary"} onClick={handleNextQuestion} className={`min-h-[46px] max-sm:flex-1 ${canRetry ? "border-[#B9CBF3]! text-tuklas-primary! max-sm:px-2!" : "px-6! text-base!"}`}>
+      <span>{nextLabel}</span>
+      <ChevronRight aria-hidden="true" className="w-4 h-4" />
+    </Button>
+  );
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
-      {/* Top Header & Progress */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => {
-              if (session?.lessonId) {
-                handleNav(`/student/lessons/${session.lessonId}`);
-              } else {
-                handleNav("/student/learning-path");
-              }
-            }}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Exit Practice</span>
-          </button>
+    <div className="px-4 lg:px-6 xl:px-7 py-4 lg:py-6">
+      <PracticeBar term={term} place={isAnswered ? (isCorrect ? "NEXT" : "MISTAKE") : isEmpty ? "THINK" : "ANSWER"} noMistake={lastResult?.attemptNumber === 1} />
 
-          <span className="text-xs font-semibold text-slate-600">
-            Question {currentQuestionIndex + 1} of {totalQuestions}
-          </span>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-          <div
-            className="bg-teal-600 h-full rounded-full transition-all duration-300"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-      </div>
-
-      {/* Main Practice Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <Badge variant="outline" className="text-[11px] font-semibold text-slate-600">
-            {currentQuestion.type}
-          </Badge>
-          <Badge
-            variant="outline"
-            className={`text-[10px] font-bold ${
-              currentQuestion.difficulty === "HARD"
-                ? "text-red-700 bg-red-50 border-red-200"
-                : currentQuestion.difficulty === "MEDIUM"
-                ? "text-amber-700 bg-amber-50 border-amber-200"
-                : "text-emerald-700 bg-emerald-50 border-emerald-200"
-            }`}
-          >
-            {currentQuestion.difficulty}
-          </Badge>
-        </div>
-
-        {/* Question Renderer */}
-        <QuestionRenderer
-          question={currentQuestion}
-          value={studentAnswer}
-          onChange={(val) => {
-            if (!isAnswered) setStudentAnswer(val);
-          }}
-          disabled={isAnswered || isSubmitting}
-        />
-
-        {error && (
-          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
+      <div className="max-w-[1480px] mx-auto grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start">
+        <div className="space-y-4 min-w-0">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h1 className="text-xl sm:text-[22px] font-bold text-tuklas-topbar leading-tight">{title}</h1>
+              <span className="rounded-full bg-[#DDE9FE] text-tuklas-primary px-3 py-1 text-[13px] font-medium whitespace-nowrap">Adaptive Practice • {LEVEL_NAME[currentQuestion.difficulty as keyof typeof LEVEL_NAME] ?? "Standard Level"}</span>
+            </div>
+            <div ref={topRef} className="mt-2.5 scroll-mt-[68px] lg:scroll-mt-[96px]">
+              <div className="mb-2 flex items-center justify-between gap-4 text-[15px]">
+                <span className="font-medium text-slate-600">Question {currentQuestionIndex + 1} of {totalQuestions}</span>
+                <button type="button" onClick={leave} className="py-1 text-sm font-medium text-slate-600 hover:text-tuklas-primary hover:underline">Exit Practice</button>
+              </div>
+              <QuestionSteps total={totalQuestions} current={currentQuestionIndex} outcomes={outcomes} />
+            </div>
           </div>
-        )}
 
-        {/* Feedback Area on Submission */}
-        {isAnswered && (
-          <div
-            className={`p-4 sm:p-5 rounded-2xl border space-y-3 transition-all ${
-              isCorrect
-                ? "bg-emerald-50/70 border-emerald-200 text-emerald-950"
-                : "bg-amber-50/80 border-amber-200 text-amber-950"
-            }`}
-          >
-            <div className="flex items-center gap-2 font-bold text-sm sm:text-base">
-              {isCorrect ? (
+          <section aria-label={`Question ${currentQuestionIndex + 1}`} className="bg-white rounded-2xl border border-[#D9E2F5] shadow-card p-4 sm:p-5 space-y-4">
+            <h2 className="text-base font-semibold text-tuklas-topbar leading-snug">
+              Question {currentQuestionIndex + 1} <span className="text-slate-400">•</span> {questionTypeLabel(currentQuestion.type)} <span className="text-slate-400">•</span> Server-Checked
+            </h2>
+
+            <QuestionRenderer
+              question={currentQuestion}
+              value={studentAnswer}
+              onChange={(val) => {
+                if (!isAnswered) setStudentAnswer(val);
+              }}
+              disabled={isAnswered || isSubmitting}
+              verdict={isAnswered ? (isCorrect ? "right" : "wrong") : null}
+            />
+
+            {error && <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"><AlertCircle aria-hidden="true" className="w-4 h-4 shrink-0" />{error}</p>}
+
+            {/* The line before the tutor link is cut away when the link starts a new row. */}
+            <div className="flex flex-wrap items-center gap-x-3.5 xl:max-[1400px]:gap-x-2.5 gap-y-2.5 pt-1 [clip-path:inset(-8px_-8px_-8px_-4px)]">
+              {!isAnswered ? (
+                <Button variant="primary" onClick={handleSubmitAnswer} disabled={isEmpty || isSubmitting} className="min-h-[46px] px-6! xl:max-[1400px]:px-5! text-base!">{isSubmitting ? "Checking…" : "Check Answer"}</Button>
+              ) : canRetry ? (
                 <>
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                  <span>Correct!</span>
+                  <Button variant="primary" onClick={handleRetry} className="min-h-[46px] text-base! max-sm:flex-1 max-sm:px-2! max-sm:text-sm!"><RotateCcw aria-hidden="true" className="w-4 h-4" /><span>Try Again ({lastResult.attemptsRemaining} left)</span></Button>
+                  {next}
                 </>
               ) : (
-                <>
-                  <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-                  <span>Not quite</span>
-                </>
+                next
               )}
-            </div>
-
-            <p className="text-xs sm:text-sm leading-relaxed">
-              {lastResult.feedback}
-            </p>
-
-            {/* Explanation reveal */}
-            {lastResult.explanation && (
-              <div className="pt-2 border-t border-slate-200/60 text-xs text-slate-700 space-y-1">
-                <span className="font-semibold block">Explanation:</span>
-                <MathText content={lastResult.explanation} />
-              </div>
-            )}
-
-            {/* Correct answer display if final attempt or failed */}
-            {!isCorrect && lastResult.expectedAnswerDisplay && (
-              <div className="text-xs font-mono pt-1 text-slate-800">
-                <span className="font-semibold font-sans">Answer: </span>
-                {lastResult.expectedAnswerDisplay}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Controls */}
-        <div className="pt-4 flex items-center justify-between gap-3 border-t border-slate-100">
-          {!isAnswered ? (
-            <div className="flex items-center justify-between w-full">
-              <AITutorHintButton
+              {!isCorrect && !(isAnswered && !canRetry) && (
+                <button
+                  type="button"
+                  onClick={help.ask}
+                  disabled={help.loading || help.left === 0}
+                  className="min-h-[46px] px-4 xl:max-[1400px]:px-3 rounded-xl border border-[#A9C3F7] bg-[#EAF1FE] text-tuklas-primary text-[15px] xl:max-[1400px]:text-sm font-medium inline-flex items-center gap-2 hover:bg-[#DDE9FE] disabled:border-[#D9E2F5] disabled:bg-[#F5F7FC] disabled:text-slate-500"
+                >
+                  <Lightbulb aria-hidden="true" className="w-[18px] h-[18px]" />
+                  {help.left === 0 ? "All hints shown" : `Need a Hint? (${help.left} of ${help.total} available)`}
+                </button>
+              )}
+              {/* Phones have the same button floating above the menu. */}
+              <button
+                type="button"
                 onClick={() => setIsAITutorOpen(true)}
-                label="Need a hint?"
-              />
-
-              <Button
-                variant="primary"
-                onClick={handleSubmitAnswer}
-                disabled={studentAnswer === null || studentAnswer === undefined || studentAnswer === "" || isSubmitting}
-                className="ml-auto"
+                className="max-lg:hidden min-h-[46px] relative pl-2.5 inline-flex items-center gap-2 text-[15px] xl:max-[1400px]:text-sm font-medium text-tuklas-primary hover:underline before:absolute before:-left-1.5 before:h-7 before:w-px before:bg-[#D9E2F5]"
               >
-                <span>{isSubmitting ? "Validating..." : "Submit Answer"}</span>
-                <ArrowRight className="w-4 h-4 ml-1.5" />
-              </Button>
+                <Bot aria-hidden="true" className="w-5 h-5" />
+                Ask Tuklas AI Tutor
+              </button>
             </div>
-          ) : (
-            <div className="flex items-center justify-between w-full">
-              <div className="flex items-center gap-2">
-                {canRetry ? (
-                  <Button variant="outline" size="sm" onClick={handleRetry} className="gap-1.5">
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Try Again ({lastResult.attemptsRemaining} left)</span>
-                  </Button>
-                ) : null}
 
-                {!isCorrect && (
-                  <AITutorHintButton
-                    onClick={() => setIsAITutorOpen(true)}
-                    label="Ask AI Tutor"
-                    hasMistake={true}
-                  />
-                )}
-              </div>
-
-              <Button variant="primary" onClick={handleNextQuestion} className="gap-1.5">
-                <span>{currentQuestionIndex < totalQuestions - 1 ? "Next Question" : "Finish Practice"}</span>
-                <ChevronRight className="w-4 h-4" />
-              </Button>
+            <div ref={resultRef} className="scroll-mt-24 scroll-mb-36 lg:scroll-mb-6 space-y-4 empty:hidden">
+              {isAnswered && isCorrect && (
+                <section role="status" className="rounded-xl border border-[#A6E0B8] bg-[#EFFBF3] p-4 sm:px-5">
+                  <h3 className="flex items-center gap-2.5 text-base font-semibold text-tuklas-topbar"><CheckCircle2 aria-hidden="true" className="w-5 h-5 text-[#16A34A]" />Correct!</h3>
+                  <div className="mt-1.5 space-y-1.5 text-[15px]">
+                    <MathText content={String(lastResult.feedback ?? "").replace(/^Correct[.!:]?\s*/i, "")} />
+                    {lastResult.explanation && <div><strong className="font-semibold text-tuklas-topbar">Explanation:</strong> <MathText content={lastResult.explanation} /></div>}
+                  </div>
+                </section>
+              )}
+              {mistake && <MistakeAnalyzerCard mistake={mistake} retrying={!isAnswered} />}
             </div>
-          )}
+            <HintCards hints={help.hints} loading={help.loading} error={help.error} />
+          </section>
+        </div>
+
+        <div className="space-y-5 min-w-0">
+          <CurrentSessionCard right={marks.filter((m) => m === "right").length} finished={marks.length} since={startedAt} mastery={skill} />
+          <PracticeHistoryCard sessions={history && history.filter((h) => h.id !== session.id)} />
+          <QuestionTypesCard />
         </div>
       </div>
 
-      {/* Embedded AI Tutor Panel */}
       <AITutorPanel
         isOpen={isAITutorOpen}
         onClose={() => setIsAITutorOpen(false)}

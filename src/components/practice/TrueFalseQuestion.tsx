@@ -1,62 +1,37 @@
 import React from "react";
 import { Check, X } from "lucide-react";
+import { VERDICT_BOX, Verdict } from "./TypedAnswer";
 
 export interface TrueFalseQuestionProps {
   value: boolean | null;
   onChange: (val: boolean) => void;
   disabled?: boolean;
+  verdict?: Verdict;
 }
 
-export function TrueFalseQuestion({
-  value,
-  onChange,
-  disabled = false,
-}: TrueFalseQuestionProps) {
+export function TrueFalseQuestion({ value, onChange, disabled = false, verdict = null }: TrueFalseQuestionProps) {
   return (
-    <div className="grid grid-cols-2 gap-4 max-w-sm" role="radiogroup" aria-label="True or False options">
-      <button
-        type="button"
-        role="radio"
-        aria-checked={value === true}
-        disabled={disabled}
-        onClick={() => onChange(true)}
-        className={`p-5 rounded-xl border flex flex-col items-center justify-center gap-2 transition-all cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-teal-500 ${
-          value === true
-            ? "border-teal-600 bg-teal-50 text-teal-900 font-bold shadow-xs ring-1 ring-teal-600"
-            : "border-slate-200 bg-white hover:bg-slate-50 text-slate-800"
-        } ${disabled ? "opacity-75 cursor-not-allowed" : ""}`}
-      >
-        <div
-          className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
-            value === true ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-500"
-          }`}
-        >
-          <Check className="w-5 h-5 stroke-[2.5]" />
-        </div>
-        <span className="text-base font-semibold">True</span>
-      </button>
-
-      <button
-        type="button"
-        role="radio"
-        aria-checked={value === false}
-        disabled={disabled}
-        onClick={() => onChange(false)}
-        className={`p-5 rounded-xl border flex flex-col items-center justify-center gap-2 transition-all cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-amber-500 ${
-          value === false
-            ? "border-amber-600 bg-amber-50 text-amber-900 font-bold shadow-xs ring-1 ring-amber-600"
-            : "border-slate-200 bg-white hover:bg-slate-50 text-slate-800"
-        } ${disabled ? "opacity-75 cursor-not-allowed" : ""}`}
-      >
-        <div
-          className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
-            value === false ? "bg-amber-600 text-white" : "bg-slate-100 text-slate-500"
-          }`}
-        >
-          <X className="w-5 h-5 stroke-[2.5]" />
-        </div>
-        <span className="text-base font-semibold">False</span>
-      </button>
+    <div className="grid grid-cols-2 gap-3 max-w-md" role="radiogroup" aria-label="True or False">
+      {[true, false].map((option) => {
+        const isSelected = value === option;
+        const Icon = option ? Check : X;
+        return (
+          <button
+            key={String(option)}
+            type="button"
+            role="radio"
+            aria-checked={isSelected}
+            disabled={disabled}
+            onClick={() => onChange(option)}
+            className={`h-14 px-4 rounded-xl border flex items-center justify-center gap-2.5 text-base font-semibold text-tuklas-topbar transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tuklas-accent-blue focus-visible:ring-offset-1 ${
+              isSelected ? (verdict ? VERDICT_BOX[verdict] : "border-tuklas-primary bg-[#EAF1FE]") : `border-[#D9E2F5] bg-white ${disabled ? "opacity-70" : "hover:border-[#A9C3F7] hover:bg-[#F7F9FF]"}`
+            }`}
+          >
+            <span aria-hidden="true" className={`w-7 h-7 rounded-full flex items-center justify-center ${isSelected ? "bg-tuklas-primary text-white" : "bg-slate-100 text-slate-500"}`}><Icon className="w-4 h-4" strokeWidth={2.6} /></span>
+            {option ? "True" : "False"}
+          </button>
+        );
+      })}
     </div>
   );
 }

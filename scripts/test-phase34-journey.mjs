@@ -47,9 +47,9 @@ async function signIn(page, email, password, { register = false, name = "" } = {
   if (register) { await card.getByRole("tab", { name: /Register/ }).click(); await card.getByPlaceholder("e.g. Maria Cruz").fill(name); await card.getByTestId("accept-privacy").check(); }
   await card.getByPlaceholder("name@school.edu.ph").fill(email);
   await card.locator("input[type=password]").fill(password);
-  await card.locator("button[type=submit]").first().click();
+  // Signing in loads the page again. Leaving before that load is done would cancel it, so the test waits for it.
+  await Promise.all([page.waitForEvent("load", { timeout: 20000 }), card.locator("button[type=submit]").first().click()]);
   await card.waitFor({ state: "detached", timeout: 15000 });
-  await page.waitForLoadState("load"); // signing in loads the person's own page; leaving before it is loaded would cancel that load
 }
 
 // -------- 0. the admin makes the teacher (production practice), and the teacher's questions
@@ -196,7 +196,7 @@ for (let guard = 0; guard < 30; guard++) {
   if (await typed.count()) await typed.first().fill("5");
   else await sp.locator("[role=radio]").first().click();
   if (answered === 0) check(!/\$-?6\$/.test(await sp.locator("body").innerText()) || !/opposite/.test(await sp.locator("body").innerText()), "math in answer choices is typeset, not shown as raw $...$");
-  await sp.getByRole("button", { name: /Submit Answer/ }).click();
+  await sp.getByRole("button", { name: /Submit Answer|Check Answer/ }).click();
   answered++;
 }
 await sp.getByText(/Practice Complete/).waitFor({ timeout: 15000 });

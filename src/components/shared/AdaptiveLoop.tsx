@@ -1,7 +1,8 @@
 import React from "react";
 import { ArrowRight, CircleX } from "lucide-react";
 
-const EN_STEPS = ["Learn", "Think", "Answer", "Feedback", "Understand the Mistake", "Next Step"];
+/** The six steps every lesson and practice set follows. */
+export const LOOP_STEPS = ["Learn", "Think", "Answer", "Feedback", "Understand the Mistake", "Next Step"];
 
 /** Small picture for each step, as drawn in the screen guide. */
 function StepIcon({ index, className = "" }: { index: number; className?: string }) {
@@ -15,7 +16,7 @@ function StepIcon({ index, className = "" }: { index: number; className?: string
 }
 
 /** The bar that sits on the home page picture: a small tab with the title, then the six steps in a row. It fills the height it is given. */
-export function AdaptiveLoopStrip({ title = "The Adaptive Loop:", steps = EN_STEPS }: { title?: string; steps?: string[] }) {
+export function AdaptiveLoopStrip({ title = "The Adaptive Loop:", steps = LOOP_STEPS }: { title?: string; steps?: string[] }) {
   return (
     <div className="relative flex-1 flex flex-col">
       <div className="self-start bg-white/85 backdrop-blur-md rounded-t-xl px-3 pt-2 pb-1 text-[11px] sm:text-xs font-semibold text-tuklas-primary uppercase tracking-wide border border-b-0 border-white/90">
