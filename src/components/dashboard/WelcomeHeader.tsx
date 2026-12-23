@@ -24,7 +24,7 @@ export function WelcomeHeader({ studentName, gradeLevel = 7, subject = "Mathemat
             Welcome back, {first}! <span aria-hidden="true">👋</span>
           </h1>
           <p className="mt-1.5 text-[12px] font-semibold leading-snug">
-            Grade {gradeLevel} {subject} • DepEd MATATAG {term}
+            Grade {gradeLevel} {subject} • DepEd MATATAG <span className="whitespace-nowrap">{term}</span>
           </p>
           <p className="mt-1.5 text-[12px] text-blue-50 leading-snug">Master your lessons, build your skills!</p>
         </div>
