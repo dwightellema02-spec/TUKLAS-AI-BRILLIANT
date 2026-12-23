@@ -1,6 +1,32 @@
 @import "tailwindcss";
 @import "katex/dist/katex.min.css";
 
+/* Tuklas design tokens (docs/design/DESIGN_SYSTEM.md) */
+@theme {
+  --font-sans: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+  --font-script: "Caveat", "Kalam", cursive;
+  --color-tuklas-topbar: #0D1C33;
+  --color-tuklas-sidebar: #122649;
+  --color-tuklas-sidebar-dark: #0B1830;
+  --color-tuklas-navy-btn: #001756;
+  --color-tuklas-primary: #1B4DAA;
+  --color-tuklas-primary-hover: #163E8C;
+  --color-tuklas-accent-blue: #1569F3;
+  --color-tuklas-canvas: #EEF1FE;
+  --color-tuklas-border: #E2E8F0;
+  --color-tuklas-badge-amber-bg: #FFEDC0;
+  --color-tuklas-badge-amber-text: #7C4A03;
+  --color-tuklas-gold: #FACC15;
+  --color-mastery-mastered: #16A34A;
+  --color-mastery-proficient: #0D9488;
+  --color-mastery-developing: #D97706;
+  --color-mastery-learning: #EA580C;
+  --color-mastery-not-started: #94A3B8;
+  --radius-card: 16px;
+  --shadow-card: 0 4px 20px -2px rgba(13, 28, 51, 0.06), 0 1px 3px rgba(13, 28, 51, 0.04);
+  --shadow-nav-active: 0 4px 12px rgba(21, 105, 243, 0.28);
+}
+
 @layer base {
   :root {
     --background: 210 40% 98%;
@@ -30,7 +56,7 @@
   }
 
   body {
-    background-color: #f8fafc;
+    background-color: #EEF1FE;
     color: #0f172a;
     font-feature-settings: "rlig" 1, "calt" 1;
     -webkit-font-smoothing: antialiased;
@@ -43,4 +69,8 @@ button:focus-visible,
 input:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
+}
+
+.bg-tuklas-nav-active {
+  background-image: linear-gradient(90deg, #1E5BC6 0%, #4A80D4 100%);
 }

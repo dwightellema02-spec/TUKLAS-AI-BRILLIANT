@@ -92,6 +92,8 @@
     "seed:curriculum": "SEED_CURRICULUM_ONLY=true tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@google/genai": "^2.4.0",
     "@prisma/client": "6.4.1",
     "@tailwindcss/vite": "^4.3.3",
