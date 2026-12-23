@@ -17,8 +17,18 @@ export interface AuthModalProps {
   startWithRegister?: boolean;
 }
 
-/** The top bar asks the home page form to show one of its tabs with this event ("signin" or "register"). */
-export const AUTH_TAB_EVENT = "tuklas:auth-tab";
+/** Asks the form on the home page to show one of its tabs ("signin" or "register"). */
+const AUTH_TAB_EVENT = "tuklas:auth-tab";
+
+/** Brings the visitor to the form that is on the home page. False when this page has no such form. */
+export function goToInlineAuth(register: boolean): boolean {
+  const inline = document.querySelector<HTMLElement>('[data-testid="inline-auth"]');
+  if (!inline) return false;
+  window.dispatchEvent(new CustomEvent(AUTH_TAB_EVENT, { detail: register ? "register" : "signin" }));
+  inline.scrollIntoView({ behavior: "smooth", block: "center" });
+  window.setTimeout(() => inline.querySelector<HTMLInputElement>(register ? 'input[type="text"]' : 'input[type="email"]')?.focus({ preventScroll: true }), 50);
+  return true;
+}
 
 // Only the email address is remembered, only when the box is ticked, and only on this device. Never the password.
 const REMEMBER_KEY = "tuklas_remember_email";

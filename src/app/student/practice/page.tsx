@@ -7,6 +7,7 @@ import { PageState } from "@/components/ui/PageState";
 import { LessonIcon } from "@/components/dashboard/LessonIcon";
 import { PracticeHistoryCard, PracticeSessionItem, QuestionTypesCard, scorePill } from "@/components/practice/PracticeSideCards";
 import { getData } from "@/lib/api/get-data";
+import { termText } from "@/lib/curriculum/skill-label";
 
 interface SetRow {
   id: string;
@@ -61,7 +62,7 @@ export default function StudentPracticeSetsPage({ onNavigate }: { onNavigate?: (
     const [sets, path, past] = await Promise.all([getData<any[]>("/api/practice-sets"), getData<any>("/api/student/learning-path"), getData<PracticeSessionItem[]>("/api/student/practice-history")]);
     setHistory(past ?? []);
     if (!sets || !path) return setFailed(true);
-    setTerm(path.curriculum?.term ?? "");
+    setTerm(termText(path.curriculum?.term));
     setRows(toRows(sets, path.learningPath ?? [], past ?? []));
   };
   useEffect(() => { if (user) load(); }, [user]);

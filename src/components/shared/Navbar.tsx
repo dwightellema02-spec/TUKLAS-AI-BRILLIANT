@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { TuklasLogo } from "@/components/shared/TuklasLogo";
 import { useAuth } from "@/lib/auth/auth-context";
-import { AuthModal, AUTH_TAB_EVENT } from "@/components/auth/AuthModal";
+import { AuthModal, goToInlineAuth } from "@/components/auth/AuthModal";
 import { setHomeLang, useHomeLang, useHomeText, homeTextEn } from "@/lib/i18n/home-lang";
 import { Menu, X, LogOut } from "lucide-react";
 
@@ -59,13 +59,7 @@ export function Navbar({ currentPath = "/", onNavigate }: NavbarProps) {
   // On the home page the form is already on the page, so the buttons go there instead of opening a second form.
   const openAuth = (register: boolean) => {
     setMobileMenuOpen(false);
-    const inline = onHome ? document.querySelector<HTMLElement>('[data-testid="inline-auth"]') : null;
-    if (inline) {
-      window.dispatchEvent(new CustomEvent(AUTH_TAB_EVENT, { detail: register ? "register" : "signin" }));
-      inline.scrollIntoView({ behavior: "smooth", block: "center" });
-      window.setTimeout(() => inline.querySelector<HTMLInputElement>(register ? 'input[type="text"]' : 'input[type="email"]')?.focus({ preventScroll: true }), 50);
-      return;
-    }
+    if (onHome && goToInlineAuth(register)) return;
     setModalRegister(register);
     setAuthModalOpen(true);
   };
@@ -96,7 +90,7 @@ export function Navbar({ currentPath = "/", onNavigate }: NavbarProps) {
   return (
     <>
       <header className="sticky top-0 z-40 bg-tuklas-topbar">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 lg:h-[72px] gap-4">
             <a href="/" onClick={(e) => openItem(e, NAV[0])} className="shrink-0 rounded-lg" aria-label="Tuklas AI Homepage">
               <TuklasLogo variant="horizontal" size="lg" />

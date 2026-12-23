@@ -20,6 +20,7 @@ import { AITutorPanel } from "@/components/ai/AITutorPanel";
 import { useOpenTutor } from "@/lib/ai/open-tutor";
 import type { StudentDashboardDataDTO } from "@/lib/dashboard/student-dashboard-types";
 import type { AdaptiveRecommendationDTO } from "@/lib/adaptive/adaptive-types";
+import { termText } from "@/lib/curriculum/skill-label";
 
 export interface StudentPageProps {
   onNavigate?: (path: string) => void;
@@ -189,7 +190,7 @@ export default function StudentPage({ onNavigate }: StudentPageProps) {
   return (
     <div className="px-4 lg:px-6 pt-4 lg:pt-1 pb-8">
       <div className="max-w-[1480px] mx-auto space-y-4 lg:space-y-5">
-        <WelcomeHeader studentName={student.name} gradeLevel={student.gradeLevel || 7} subject={curriculum.subject} term={curriculum.term} />
+        <WelcomeHeader studentName={student.name} gradeLevel={student.gradeLevel || 7} subject={curriculum.subject} term={termText(curriculum.term)} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-14 gap-4 lg:gap-5 md:grid-flow-row-dense">
           {/* Phase 52: where the learner starts, from the class's RMA results (never the classification itself) */}

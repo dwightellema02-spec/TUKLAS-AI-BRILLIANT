@@ -12,6 +12,7 @@ import { focusSkill, groupSkills, SkillGroup, SkillRow } from "@/lib/mastery/ski
 import type { MasteryLevel, SkillMasteryDTO } from "@/lib/mastery/mastery-types";
 import { findPracticeSetId } from "@/lib/practice/find-practice";
 import { getData } from "@/lib/api/get-data";
+import { termText } from "@/lib/curriculum/skill-label";
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -50,7 +51,7 @@ export default function StudentMasteryPage({ onNavigate }: { onNavigate?: (path:
     ]);
     if (!mastery || !path) return setFailed(true);
     const c = path.curriculum ?? {};
-    setData({ groups: groupSkills(curriculum, path.learningPath ?? [], mastery), course: `${c.grade ?? "Grade 7"} ${c.subject ?? "Mathematics"} • DepEd MATATAG ${c.term ?? ""}`.trim() });
+    setData({ groups: groupSkills(curriculum, path.learningPath ?? [], mastery), course: `${c.grade ?? "Grade 7"} ${c.subject ?? "Mathematics"} • DepEd MATATAG ${termText(c.term)}`.trim() });
   };
   useEffect(() => { if (user) load(); }, [user]);
 

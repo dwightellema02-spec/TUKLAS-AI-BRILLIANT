@@ -7,6 +7,7 @@ import { PageState } from "@/components/ui/PageState";
 import { getData } from "@/lib/api/get-data";
 import { authFetch } from "@/lib/auth/auth-context";
 import { useStudentClasses } from "@/lib/classroom/use-student-classes";
+import { termText } from "@/lib/curriculum/skill-label";
 
 const empty = "bg-white rounded-2xl border border-[#D9E2F5] shadow-card px-5 py-6 text-[15px] text-slate-600";
 
@@ -38,7 +39,7 @@ export default function StudentAssessmentsPage({ onNavigate }: { onNavigate?: (p
 
   useEffect(() => {
     load();
-    getData<any>("/api/student/learning-path").then((path) => setTerm(path?.curriculum?.term ?? ""));
+    getData<any>("/api/student/learning-path").then((path) => setTerm(termText(path?.curriculum?.term)));
   }, []);
 
   const bar = <PageBar><PageBarTitle over={`Grade 7 Mathematics${term ? ` • DepEd MATATAG ${term}` : ""}`} title="Assessments" /></PageBar>;

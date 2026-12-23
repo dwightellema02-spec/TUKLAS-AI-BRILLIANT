@@ -35,7 +35,7 @@ export const siteConfig: SiteConfig = {
   shortName: "Tuklas",
   tagline: "Learn. Practice. Discover.",
   description:
-    "An interactive learning platform designed to help students understand mathematical concepts, practice problem-solving, and track their learning progress.",
+    "An adaptive learning app for Grade 7 Mathematics that follows the DepEd MATATAG curriculum.",
   version: "0.42.0-pilot",
   phase: "Pilot build",
   initialScope: {
@@ -53,27 +53,27 @@ export const siteConfig: SiteConfig = {
   ],
   footerNav: [
     {
-      title: "Learning",
+      title: "For Learners",
       items: [
-        { title: "Grade 7 Math (MATATAG)", href: "/student" },
-        { title: "Interactive Lessons", href: "/student" },
-        { title: "Practice Engine", href: "/student" },
+        { title: "Dashboard", href: "/student" },
+        { title: "Learning Path", href: "/student/learning-path" },
+        { title: "Practice Sets", href: "/student/practice" },
       ],
     },
     {
-      title: "Educators",
+      title: "For Teachers",
       items: [
         { title: "Teacher Dashboard", href: "/teacher" },
-        { title: "Curriculum Alignment", href: "#curriculum" },
-        { title: "Student Analytics", href: "/teacher" },
+        { title: "Classes", href: "/teacher/classes" },
+        { title: "Research Analytics", href: "/teacher/research" },
       ],
     },
     {
-      title: "Administration",
+      title: "Tuklas",
       items: [
-        { title: "Privacy notice", href: "/privacy" },
-        { title: "Admin Portal", href: "/admin" },
-        { title: "Architecture Docs", href: "#" },
+        { title: "Privacy Notice", href: "/privacy" },
+        { title: "My Account", href: "/account" },
+        { title: "Administrator", href: "/admin" },
       ],
     },
   ],

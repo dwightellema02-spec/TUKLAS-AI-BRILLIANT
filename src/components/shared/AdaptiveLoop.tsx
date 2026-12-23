@@ -5,9 +5,9 @@ import { ArrowRight, CircleX } from "lucide-react";
 export const LOOP_STEPS = ["Learn", "Think", "Answer", "Feedback", "Understand the Mistake", "Next Step"];
 
 /** Small picture for each step, as drawn in the screen guide. */
-function StepIcon({ index, className = "" }: { index: number; className?: string }) {
+export function StepIcon({ index, className = "" }: { index: number; className?: string }) {
   if (index === 4) return <CircleX aria-hidden="true" className={`w-[1.15em] h-[1.15em] text-red-500 ${className}`} />;
-  if (index === 5) return <ArrowRight aria-hidden="true" className={`w-[1.15em] h-[1.15em] text-emerald-600 ${className}`} strokeWidth={2.4} />;
+  if (index === 5) return <ArrowRight aria-hidden="true" className={`w-[1.15em] h-[1.15em] text-mastery-mastered ${className}`} strokeWidth={2.4} />;
   return (
     <span aria-hidden="true" className={`leading-none ${className}`}>
       {["📘", "💡", "✏️", "💬"][index]}

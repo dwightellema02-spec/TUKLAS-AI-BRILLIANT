@@ -20,6 +20,7 @@ import type { SkillMasteryDTO } from "@/lib/mastery/mastery-types";
 import { answerText } from "@/lib/practice/answer-text";
 import { questionTypeLabel } from "@/lib/practice/question-types";
 import { useHints } from "@/lib/practice/use-hints";
+import { termText } from "@/lib/curriculum/skill-label";
 
 export interface StudentPracticePageProps {
   practiceSetId: string;
@@ -65,7 +66,7 @@ export default function StudentPracticePage({
 
   useEffect(() => {
     loadProgress();
-    getData<any>("/api/student/learning-path").then((path) => setTerm(path?.curriculum?.term ?? ""));
+    getData<any>("/api/student/learning-path").then((path) => setTerm(termText(path?.curriculum?.term)));
     getData<any>("/api/ai/settings").then((settings) => setMaxHints(settings?.maxHintLevel ?? 3));
     import("@/lib/practice/spot-slip").catch(() => {}); // ready before the first wrong answer
   }, []);

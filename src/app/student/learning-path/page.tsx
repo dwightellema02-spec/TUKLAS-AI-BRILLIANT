@@ -17,6 +17,7 @@ import { lessonDay, shortLessonTitle } from "@/lib/lessons/lesson-title";
 import { findPracticeSetId, findRecommendedPracticeSetId } from "@/lib/practice/find-practice";
 import type { AdaptiveRecommendationDTO } from "@/lib/adaptive/adaptive-types";
 import type { SkillMasteryDTO } from "@/lib/mastery/mastery-types";
+import { termText } from "@/lib/curriculum/skill-label";
 
 export interface StudentLearningPathPageProps {
   onNavigate?: (path: string) => void;
@@ -186,7 +187,7 @@ export default function StudentLearningPathPage({ onNavigate }: StudentLearningP
         <Panel>
           <div className="flex flex-col md:flex-row md:items-center gap-x-10 gap-y-4">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-tuklas-primary">{curriculum?.term || "Term 1"} Curriculum Roadmap</p>
+              <p className="text-sm font-semibold text-tuklas-primary">{termText(curriculum?.term) || "Term 1"} Curriculum Roadmap</p>
               <h2 className="mt-1 text-xl lg:text-[26px] font-bold text-tuklas-topbar leading-tight">{unit?.title || "Mathematics Grade 7"}</h2>
               <p className="mt-1.5 text-sm lg:text-[15px] text-slate-600 leading-relaxed">{unit?.description || "Your lessons, one after another."}</p>
             </div>

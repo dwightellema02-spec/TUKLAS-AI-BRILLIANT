@@ -41,6 +41,7 @@ import AdminPage from "@/app/admin/page";
 import AccountPage from "@/app/account/page";
 import PrivacyPage from "@/app/privacy/page";
 import NotFound from "@/app/not-found";
+import { PageErrorBoundary } from "@/app/error";
 
 export default function App() {
   const [currentPath, setCurrentPath] = useState<string>(() => {
@@ -177,7 +178,7 @@ export default function App() {
   return (
     <AuthProvider>
       <RootLayout currentPath={currentPath} onNavigate={navigate}>
-        {renderCurrentView()}
+        <PageErrorBoundary path={currentPath} onNavigateHome={() => navigate("/")}>{renderCurrentView()}</PageErrorBoundary>
       </RootLayout>
     </AuthProvider>
   );
