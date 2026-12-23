@@ -10,9 +10,11 @@ const newestFirst = (a: TeacherAssessment, b: TeacherAssessment) => b.createdAt.
 /**
  * The pre-test and post-test of a class that belong together: the same title apart from "pre" and "post", or the only two there are.
  * When it is not sure, both stay empty and the teacher chooses, because comparing two unrelated tests would mislead.
+ * Without a class (null) it looks at the tests given to any class.
  */
-export function findPair(list: TeacherAssessment[], classId: string): { pre: string; post: string } {
-  const given = (type: string) => list.filter((a) => a.type === type && a.status !== "DRAFT" && (a.assignedClassIds ?? []).includes(classId)).sort(newestFirst);
+export function findPair(list: TeacherAssessment[], classId: string | null): { pre: string; post: string } {
+  const isGiven = (ids: string[] = []) => (classId === null ? ids.length > 0 : ids.includes(classId));
+  const given = (type: string) => list.filter((a) => a.type === type && a.status !== "DRAFT" && isGiven(a.assignedClassIds)).sort(newestFirst);
   const pres = given("PRE_TEST"), posts = given("POST_TEST");
   for (const post of posts) {
     const pre = pres.find((p) => setName(p.title) === setName(post.title));
@@ -21,19 +23,23 @@ export function findPair(list: TeacherAssessment[], classId: string): { pre: str
   return pres.length === 1 && posts.length === 1 ? { pre: pres[0].id, post: posts[0].id } : { pre: "", post: "" };
 }
 
-/** Pre-test against post-test for one class. The numbers come from the server and from graded results only. */
-export function useComparison(classId: string, pre: string, post: string) {
+/** Which two tests to compare, for whom (null = all of the teacher's learners), as part of an address. */
+export const comparisonQuery = (classId: string | null, pre: string, post: string) =>
+  new URLSearchParams({ preTestId: pre, postTestId: post, ...(classId ? { classroomId: classId } : {}) }).toString();
+
+/** Pre-test against post-test for one class, or for all of the teacher's learners (null). The numbers come from the server and from graded results only. */
+export function useComparison(classId: string | null, pre: string, post: string, version = 0) {
   const [state, setState] = useState<{ data: PrePostComparisonResult | null; error: string | null; loading: boolean }>({ data: null, error: null, loading: false });
   useEffect(() => {
-    if (!classId || !pre || !post) { setState({ data: null, error: null, loading: false }); return; }
+    if (classId === "" || !pre || !post) { setState({ data: null, error: null, loading: false }); return; }
     let alive = true;
     setState({ data: null, error: null, loading: true });
-    authFetch(`/api/teacher/research/comparison?preTestId=${encodeURIComponent(pre)}&postTestId=${encodeURIComponent(post)}&classroomId=${encodeURIComponent(classId)}`)
+    authFetch(`/api/teacher/research/comparison?${comparisonQuery(classId, pre, post)}`)
       .then(async (res) => { const json = await res.json().catch(() => ({})); if (!res.ok) throw new Error(json.error || "Could not compare"); return json.data; })
       .then((data) => { if (alive) setState({ data, error: null, loading: false }); })
       .catch((err) => { if (alive) setState({ data: null, error: err instanceof Error ? err.message : "Could not compare", loading: false }); });
     return () => { alive = false; };
-  }, [classId, pre, post]);
+  }, [classId, pre, post, version]);
   return state;
 }
 

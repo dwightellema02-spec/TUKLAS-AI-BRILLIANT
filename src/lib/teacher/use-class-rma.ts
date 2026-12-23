@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { downloadFile } from "@/lib/api/download";
 import { authFetch } from "@/lib/auth/auth-context";
 
 export type RmaPeriod = "BOSY" | "EOSY";
@@ -124,16 +125,7 @@ export function useClassRma(classId: string, learners: number | null) {
   });
 
   /** The RMA Data Recording Sheet as a file: codes in place of names, no notes. */
-  const exportCsv = async () => {
-    setError(null);
-    const res = await authFetch(`/api/teacher/classes/${classId}/rma/export`);
-    if (!res.ok) { const j = await res.json().catch(() => ({})); setError(j.error || "Export failed"); return; }
-    const blob = await res.blob();
-    const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") || "")?.[1] || "rma-results.csv";
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const exportCsv = async () => setError(await downloadFile(`/api/teacher/classes/${classId}/rma/export`, "rma-results.csv"));
 
   return { view, period, switchPeriod, drafts, setDraft, resetDrafts, changed, classItems, setClassItems, focus, setFocus, error, setError, notice, busy, save, saveFocus, saveLearner, exportCsv, readOnly: !!view?.classroom.archived };
 }

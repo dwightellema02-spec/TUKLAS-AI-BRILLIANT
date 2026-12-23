@@ -1,15 +1,13 @@
 import React, { useMemo } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { ScoreRangeChart } from "@/components/teacher/assessments/ScoreRangeChart";
+import { oneDecimal, SkillGains, signed } from "@/components/teacher/assessments/SkillGains";
 import { Panel } from "@/components/ui/Panel";
 import { StatTile } from "@/components/ui/StatTile";
-import { btnOutline, noteError, selectField, tableWrap, td, th, tr } from "@/components/ui/styles";
+import { btnOutline, noteError, selectField } from "@/components/ui/styles";
 import type { CompetencyInfo } from "@/lib/curriculum/competency-list";
 import { countByRange, useComparison } from "@/lib/teacher/comparison";
 import type { AssessmentResults, TeacherAssessment } from "@/lib/teacher/use-assessments";
-
-const one = (n: number) => String(Number(n.toFixed(1)));
-const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${one(Math.abs(n))}`;
 
 export interface ComparisonPanelProps {
   classId: string;
@@ -64,7 +62,6 @@ export function ComparisonPanel({ classId, className, learners, list, results, c
   const rawPre = raw(data?.preTest.averageScorePercent, total.pre), rawPost = raw(data?.postTest.averageScorePercent, total.post);
   const diff = data?.comparison.scoreDifferencePoints ?? null;
   const skills = data?.skillBreakdown ?? [];
-  const widest = Math.max(50, ...skills.map((s) => Math.abs(s.pointChange)));
   const chooser = "flex items-center gap-2 text-sm text-slate-700 min-w-0 flex-1 sm:flex-none";
 
   return (
@@ -83,8 +80,8 @@ export function ComparisonPanel({ classId, className, learners, list, results, c
           {data && (
             <div data-testid="cmp-result" className="mt-4">
               <div className="grid gap-3.5 grid-cols-2 lg:grid-cols-4">
-                <StatTile label="Pre-Test Mean Score" value={rawPre === null ? "–" : `${one(rawPre)} / ${total.pre}`}>{data.preTest.averageScorePercent === null ? "No graded result yet" : <><abbr title="Mean percentage score" className="no-underline">{one(data.preTest.averageScorePercent)}% MPS</abbr> (before)</>}</StatTile>
-                <StatTile label="Post-Test Mean Score" value={rawPost === null ? "–" : `${one(rawPost)} / ${total.post}`}>{data.postTest.averageScorePercent === null ? "No graded result yet" : <><abbr title="Mean percentage score" className="no-underline">{one(data.postTest.averageScorePercent)}% MPS</abbr> (after)</>}</StatTile>
+                <StatTile label="Pre-Test Mean Score" value={rawPre === null ? "–" : `${oneDecimal(rawPre)} / ${total.pre}`}>{data.preTest.averageScorePercent === null ? "No graded result yet" : <><abbr title="Mean percentage score" className="no-underline">{oneDecimal(data.preTest.averageScorePercent)}% MPS</abbr> (before)</>}</StatTile>
+                <StatTile label="Post-Test Mean Score" value={rawPost === null ? "–" : `${oneDecimal(rawPost)} / ${total.post}`}>{data.postTest.averageScorePercent === null ? "No graded result yet" : <><abbr title="Mean percentage score" className="no-underline">{oneDecimal(data.postTest.averageScorePercent)}% MPS</abbr> (after)</>}</StatTile>
                 <StatTile label="Net Learning Gain" tone={diff === null || diff === 0 ? "plain" : diff > 0 ? "up" : "down"} value={diff === null ? "–" : `${signed(diff)}% MPS`}>Post-test minus pre-test{diff !== null && total.pre === total.post && rawPre !== null && rawPost !== null ? ` (${signed(rawPost - rawPre)} points)` : ""}</StatTile>
                 <StatTile label="Tested Learners" value={scores && learners ? `${scores.both} / ${learners.size}` : "–"}>{scores && learners && learners.size > 0 ? `${Math.round((scores.both / learners.size) * 100)}% took both tests` : "Learners who took both tests"}</StatTile>
               </div>
@@ -102,32 +99,7 @@ export function ComparisonPanel({ classId, className, learners, list, results, c
 
       {skills.length > 0 && (
         <Panel headingLevel={3} title="Learning Gains by Skill (DepEd MATATAG Competencies)" testId="cmp-skills">
-          <div className={tableWrap}>
-            <table className="w-full min-w-[640px]">
-              <thead><tr><th className={th}>Skill and competency</th><th className={th}>Pre-Score (%)</th><th className={th}>Post-Score (%)</th><th className={th}>Gain</th><th className={`${th} w-[34%]`}>Growth</th></tr></thead>
-              <tbody>
-                {skills.map((s) => {
-                  const c = codeOf(s.skillId);
-                  const up = s.pointChange >= 0;
-                  return (
-                    <tr key={s.skillId} className={tr}>
-                      <td className={td}><span className="block font-medium text-slate-900">{s.skillTitle}</span>{c && <span className="block text-[13px] text-slate-600" title={c.statement}>{c.code}</span>}</td>
-                      <td className={td}>{one(s.preAccuracy)}%</td>
-                      <td className={td}>{one(s.postAccuracy)}%</td>
-                      <td className={`${td} font-medium ${s.pointChange === 0 ? "" : up ? "text-[#15803D]!" : "text-[#B42318]!"}`}>{signed(s.pointChange)}%</td>
-                      <td className={td}>
-                        <span aria-hidden="true" className="flex items-center gap-2.5">
-                          <span className="h-3.5 rounded-[4px]" style={{ width: `${Math.max(1, (Math.abs(s.pointChange) / widest) * 78)}%`, backgroundColor: s.pointChange === 0 ? "#94A3B8" : up ? "#22A05B" : "#DC2626" }} />
-                          <span className={`text-[13px] font-medium ${s.pointChange === 0 ? "text-slate-700" : up ? "text-[#15803D]" : "text-[#B42318]"}`}>{signed(s.pointChange)}%</span>
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-[13px] text-slate-600">Only skills that both tests measured. The gain is in percentage points. It shows what changed, not why it changed.</p>
+          <SkillGains skills={skills} codeOf={codeOf} />
         </Panel>
       )}
     </section>
