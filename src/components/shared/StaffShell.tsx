@@ -55,9 +55,9 @@ function StaffBadge({ name, detail, verified, small, tight, onAccount, onSignOut
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account menu: ${name}, ${detail}`}
-        className={small ? "p-1 rounded-lg hover:bg-white/10" : "flex items-center gap-3 rounded-xl border border-white/20 bg-white/[0.07] hover:bg-white/[0.12] px-2.5 min-[1600px]:pl-3.5 min-[1600px]:pr-5 py-1.5 min-[1600px]:py-2.5 text-left"}
+        className={small ? "p-1 rounded-lg hover:bg-white/10" : "flex items-center gap-3 rounded-xl border border-white/20 bg-white/[0.07] hover:bg-white/[0.12] px-2.5 min-[1660px]:pl-3.5 min-[1660px]:pr-5 py-1.5 min-[1660px]:py-2.5 text-left"}
       >
-        <span className={`relative rounded-full bg-[#D3DFF5] text-tuklas-topbar flex items-center justify-center font-bold shrink-0 ${small ? "w-8 h-8 text-xs" : "w-9 h-9 text-[13px] min-[1600px]:w-[38px] min-[1600px]:h-[38px] min-[1600px]:text-[15px]"}`}>
+        <span className={`relative rounded-full bg-[#D3DFF5] text-tuklas-topbar flex items-center justify-center font-bold shrink-0 ${small ? "w-8 h-8 text-xs" : "w-9 h-9 text-[13px] min-[1660px]:w-[38px] min-[1660px]:h-[38px] min-[1660px]:text-[15px]"}`}>
           {initialsOf(name.replace(/\s*\(.*\)\s*$/, ""))}
           {verified && (
             <span aria-hidden="true" className="absolute -bottom-0.5 -right-1 w-4 h-4 rounded-full bg-[#22A055] text-white flex items-center justify-center ring-2 ring-tuklas-topbar"><Check className="w-2.5 h-2.5" strokeWidth={4} /></span>
@@ -65,8 +65,8 @@ function StaffBadge({ name, detail, verified, small, tight, onAccount, onSignOut
         </span>
         {!small && (
           <span className={`leading-tight min-w-0 ${tight ? "max-[1659px]:hidden" : ""}`}>
-            <span className="block text-[13px] min-[1440px]:text-sm min-[1600px]:text-[15.5px] font-semibold text-white truncate max-w-[116px] min-[1440px]:max-w-[170px]">{name}</span>
-            <span className="block mt-0.5 text-xs min-[1600px]:text-[13.5px] text-blue-100/80 truncate max-w-[116px] min-[1440px]:max-w-[170px]">{detail}</span>
+            <span className="block text-[13px] min-[1440px]:text-sm min-[1660px]:text-[15.5px] font-semibold text-white truncate max-w-[116px] min-[1440px]:max-w-[170px]">{name}</span>
+            <span className="block mt-0.5 text-xs min-[1660px]:text-[13.5px] text-blue-100/80 truncate max-w-[116px] min-[1440px]:max-w-[170px]">{detail}</span>
           </span>
         )}
       </button>
@@ -117,10 +117,10 @@ export function StaffShell({ children, currentPath, onNavigate, footer }: { chil
         onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(item.path); }}
         aria-current={active ? "page" : undefined}
         className={place === "bar"
-          ? `flex items-center gap-2 h-9 px-2 min-[1360px]:px-2.5 rounded-lg whitespace-nowrap text-[13px] min-[1360px]:text-sm transition-colors ${isAdmin ? "" : "min-[1600px]:px-3 min-[1600px]:text-base"} ${active ? "bg-tuklas-primary text-white font-semibold" : "text-blue-50/90 font-medium hover:bg-white/10 hover:text-white"}`
+          ? `flex items-center gap-2 h-9 px-2 min-[1360px]:px-2.5 rounded-lg whitespace-nowrap text-[13px] min-[1360px]:text-sm transition-colors ${isAdmin ? "" : "min-[1660px]:px-3 min-[1660px]:text-base"} ${active ? "bg-tuklas-primary text-white font-semibold" : "text-blue-50/90 font-medium hover:bg-white/10 hover:text-white"}`
           : `flex items-center gap-3.5 px-4 h-[46px] rounded-xl text-[15px] ${active ? "bg-tuklas-primary text-white font-semibold" : "text-blue-50/90 font-medium hover:bg-white/10 hover:text-white"}`}
       >
-        {(place === "menu" || item.iconInBar) && <Icon className={place === "menu" ? "w-5 h-5 shrink-0" : "w-4 h-4 min-[1600px]:w-[18px] min-[1600px]:h-[18px] shrink-0"} />}
+        {(place === "menu" || item.iconInBar) && <Icon className={place === "menu" ? "w-5 h-5 shrink-0" : "w-4 h-4 min-[1660px]:w-[18px] min-[1660px]:h-[18px] shrink-0"} />}
         {item.label}
       </a>
     );
@@ -131,10 +131,10 @@ export function StaffShell({ children, currentPath, onNavigate, footer }: { chil
     <div className="min-h-screen flex flex-col bg-tuklas-canvas text-slate-900">
       <header className="sticky top-0 z-40 bg-tuklas-topbar">
         {/* Computer */}
-        <div className="hidden xl:flex items-center gap-4 min-[1600px]:gap-8 h-[72px] min-[1600px]:h-[86px] px-7 max-w-[1676px] mx-auto">
+        <div className="hidden xl:flex items-center gap-4 min-[1660px]:gap-8 h-[72px] min-[1660px]:h-[86px] px-7 max-w-[1676px] mx-auto">
           <a href="/" onClick={(e) => { e.preventDefault(); go("/"); }} aria-label="Tuklas home" className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"><TuklasLogo variant="horizontal" size="lg" subtitle={portal} /></a>
-          <nav aria-label="Teacher pages" className={`flex items-center gap-0.5 min-[1440px]:gap-1 ${isAdmin ? "" : "min-[1600px]:gap-2.5"}`}>{main.map((i) => link(i, "bar"))}</nav>
-          <div className="ml-auto flex items-center gap-1.5 min-[1440px]:gap-3 min-[1600px]:gap-5">
+          <nav aria-label="Teacher pages" className={`flex items-center gap-0.5 min-[1440px]:gap-1 ${isAdmin ? "" : "min-[1660px]:gap-2.5"}`}>{main.map((i) => link(i, "bar"))}</nav>
+          <div className="ml-auto flex items-center gap-1.5 min-[1440px]:gap-3 min-[1660px]:gap-5">
             {link(AI_SETTINGS, "bar")}
             <NotificationBell items={bellItems} tone="dark" heading="Learners who may need support" emptyText="No learner is marked as needing support right now." />
             <StaffBadge tight={isAdmin} name={user?.name ?? ""} detail={detail} verified={!isAdmin && auth.canAuthorMathematics} onAccount={() => go("/account")} onSignOut={() => logout()} />

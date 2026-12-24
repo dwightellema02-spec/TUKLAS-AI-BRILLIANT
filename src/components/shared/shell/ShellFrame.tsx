@@ -18,7 +18,7 @@ export function ShellFrame({ path }: { path: string }) {
         </div>
       )}
       <div className={`bg-tuklas-topbar ${learner ? "lg:hidden" : ""}`}>
-        <div className={`flex items-center h-14 px-4 mx-auto max-w-[1676px] ${learner ? "" : "xl:h-[72px] xl:px-7 min-[1600px]:h-[86px]"}`}>
+        <div className={`flex items-center h-14 px-4 mx-auto max-w-[1676px] ${learner ? "" : "xl:h-[72px] xl:px-7 min-[1660px]:h-[86px]"}`}>
           <TuklasLogo variant="horizontal" subtitle={staff ? `${path.startsWith("/admin") ? "Administrator" : "Teacher"} Portal • Grade 7` : ""} />
         </div>
       </div>
