@@ -100,6 +100,16 @@ Keep math references positive and clear.`;
     const skillName = bundle.skill.skillTitle;
     const accuracyPct = Math.round(bundle.practice.accuracy * 100);
 
+    // Phase 52: a first-practice step whose level was set from the learner's RMA result (the result itself is never named)
+    if (decision.ruleCode === "RULE_RMA_STARTING_POINT") {
+      return {
+        message: `Let's start ${skillName} at a level your teacher chose for you from your RMA results.`,
+        reason: "Starting at the right level helps you build confidence before the questions get harder.",
+        nextStep: `Start: ${activityTitle}`,
+        encouragement: "Every step forward brings you closer to mastery!",
+      };
+    }
+
     switch (decision.decisionType) {
       case "REVIEW_PREREQUISITE":
         return {

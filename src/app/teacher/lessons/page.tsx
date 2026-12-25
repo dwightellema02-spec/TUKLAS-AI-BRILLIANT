@@ -1,35 +1,38 @@
-import React, { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth/auth-context";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import React, { useEffect, useMemo, useState } from "react";
 import { LessonStatus } from "@prisma/client";
+import { BookOpen, Loader2, Network, Plus } from "lucide-react";
+import { useAuth } from "@/lib/auth/auth-context";
 import { MathAuthorizationNotice, useMathAuthorization } from "@/components/teacher/MathAuthorizationNotice";
-import {
-  BookOpen,
-  ArrowLeft,
-  Plus,
-  Edit,
-  Eye,
-  Trash2,
-  Send,
-  CheckCircle,
-  Globe,
-  Clock,
-  Filter,
-} from "lucide-react";
+import { StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
+import { MoreMenu } from "@/components/ui/MoreMenu";
+import { PageState } from "@/components/ui/PageState";
+import { Panel } from "@/components/ui/Panel";
+import { StatusPill, statusLabel } from "@/components/ui/StatusPill";
+import { TabPanel, Tabs } from "@/components/ui/Tabs";
+import { btnOutline, btnPrimary, noteError, noteOk } from "@/components/ui/styles";
+import { lessonDay, shortLessonTitle } from "@/lib/lessons/lesson-title";
 
 export interface TeacherLessonsPageProps {
   onNavigate?: (path: string) => void;
 }
 
+const FILTERS = ["ALL", "DRAFT", "REVIEW", "APPROVED", "PUBLISHED", "ARCHIVED"];
+/** What a teacher does next with a lesson, by its status. */
+const NEXT_STEP: Record<string, { to: LessonStatus; label: string }> = {
+  DRAFT: { to: "REVIEW", label: "Submit for Review" },
+  REVIEW: { to: "APPROVED", label: "Approve" },
+  APPROVED: { to: "PUBLISHED", label: "Publish" },
+};
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
 export default function TeacherLessonsPage({ onNavigate }: TeacherLessonsPageProps) {
   const { user } = useAuth();
   const mathAuth = useMathAuthorization();
-  const [lessons, setLessons] = useState<any[]>([]);
+  const [lessons, setLessons] = useState<any[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   const handleNav = (path: string) => {
     if (onNavigate) onNavigate(path);
@@ -38,15 +41,17 @@ export default function TeacherLessonsPage({ onNavigate }: TeacherLessonsPagePro
 
   const fetchLessons = async () => {
     setLoading(true);
+    setFailed(false);
     try {
       const url = statusFilter === "ALL" ? "/api/lessons" : `/api/lessons?status=${statusFilter}`;
       const res = await fetch(url);
       if (res.ok) {
         const json = await res.json();
         setLessons(json.data || []);
-      }
+      } else setFailed(true);
     } catch (e) {
       console.error("Failed to load lessons:", e);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -56,253 +61,132 @@ export default function TeacherLessonsPage({ onNavigate }: TeacherLessonsPagePro
     fetchLessons();
   }, [statusFilter]);
 
-  const handleStatusTransition = async (id: string, targetStatus: LessonStatus) => {
-    setActionError(null);
+  const handleStatusTransition = async (lesson: any, targetStatus: LessonStatus) => {
+    setNotice(null);
     try {
-      const res = await fetch(`/api/lessons/${id}/status`, {
+      const res = await fetch(`/api/lessons/${lesson.id}/status`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetStatus }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setActionError(data.error || "Status update failed");
+        setNotice({ ok: false, text: data.error || "The status could not be changed." });
         return;
       }
+      setNotice({ ok: true, text: `"${lesson.title}" is now: ${statusLabel(targetStatus)}.${targetStatus === "PUBLISHED" ? " Learners can see it." : ""}` });
       fetchLessons();
     } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : "Error updating status");
+      setNotice({ ok: false, text: err instanceof Error ? err.message : "The status could not be changed." });
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this lesson?")) return;
+  const handleDelete = async (lesson: any) => {
+    if (!window.confirm(`Delete "${lesson.title}"? This cannot be undone.`)) return;
+    setNotice(null);
     try {
-      const res = await fetch(`/api/lessons/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/lessons/${lesson.id}`, { method: "DELETE" });
       if (res.ok) {
+        setNotice({ ok: true, text: `"${lesson.title}" was deleted.` });
         fetchLessons();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setNotice({ ok: false, text: data.error || "The lesson could not be deleted." });
       }
-    } catch (err) {
-      console.error("Delete failed:", err);
+    } catch (err: unknown) {
+      setNotice({ ok: false, text: err instanceof Error ? err.message : "The lesson could not be deleted." });
     }
   };
 
-  const getStatusBadge = (status: LessonStatus) => {
-    switch (status) {
-      case "DRAFT":
-        return <Badge variant="secondary">Draft</Badge>;
-      case "REVIEW":
-        return <Badge variant="warning">In Review</Badge>;
-      case "APPROVED":
-        return <Badge variant="info">Approved</Badge>;
-      case "PUBLISHED":
-        return <Badge variant="success">Published</Badge>;
-      case "ARCHIVED":
-        return <Badge variant="outline">Archived</Badge>;
-      default:
-        return <Badge>{status}</Badge>;
+  // the server lists lessons by their number only, which mixes the units; show them unit by unit in course order
+  const units = useMemo(() => {
+    const groups = new Map<string, { key: string; label: string; order: number; lessons: any[] }>();
+    for (const l of lessons ?? []) {
+      const term = l.unit?.term?.termNumber ?? 0, unit = l.unit?.sequenceOrder ?? 0;
+      const key = l.unit?.id ?? l.unitId ?? "none";
+      if (!groups.has(key)) groups.set(key, { key, label: `${term ? `Term ${term} • ` : ""}${l.unit?.title ?? "No unit"}`, order: term * 1000 + unit, lessons: [] });
+      groups.get(key)!.lessons.push(l);
     }
-  };
+    return [...groups.values()].sort((a, b) => a.order - b.order).map((g) => ({ ...g, lessons: g.lessons.sort((a, b) => (a.sequenceOrder ?? 0) - (b.sequenceOrder ?? 0)) }));
+  }, [lessons]);
+
+  if (!lessons && loading) return <PageState loading title="Opening lessons…" />;
+  if (!lessons && failed) return <PageState title="The lessons could not be loaded" text="Check the internet connection, then try again." onRetry={fetchLessons} />;
 
   return (
-    <div className="py-8 sm:py-12 bg-slate-50 min-h-[calc(100vh-140px)]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        <MathAuthorizationNotice auth={mathAuth} />
-        {/* Navigation & Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div>
-            <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-              <button
-                onClick={() => handleNav("/teacher")}
-                className="hover:text-blue-600 transition-colors flex items-center gap-1"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Teacher Dashboard</span>
-              </button>
-              <span>/</span>
-              <span className="text-slate-900 font-medium">Lesson Management</span>
+    <StaffPage className="space-y-4 xl:space-y-5">
+      <MathAuthorizationNotice auth={mathAuth} />
+      <StaffHead
+        crumbs={[{ label: "Dashboard", path: "/teacher" }, { label: "Lessons" }]}
+        onNavigate={handleNav}
+        title="Lessons"
+        text="Write a lesson or import one from a Word or PDF file, check it, then publish it for your learners."
+        actions={
+          <>
+            <button type="button" onClick={() => handleNav("/teacher/curriculum")} className={btnOutline}><Network className="w-4 h-4" />Curriculum</button>
+            <button type="button" onClick={() => handleNav("/teacher/lessons/new")} className={btnPrimary}><Plus className="w-4 h-4" />New Lesson</button>
+          </>
+        }
+      />
+
+      <Tabs label="Lessons by status" idBase="lessons" value={statusFilter} onChange={setStatusFilter} items={FILTERS.map((s) => ({ id: s, label: s === "ALL" ? "All Lessons" : statusLabel(s) }))} />
+
+      <TabPanel idBase="lessons" value={statusFilter} className="space-y-4 xl:space-y-5">
+        {notice && <p role={notice.ok ? "status" : "alert"} className={notice.ok ? noteOk : noteError}>{notice.text}</p>}
+        {failed && <p role="alert" className={noteError}>The lessons could not be loaded. Please try again.</p>}
+        {loading && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="w-4 h-4 animate-spin" />Loading lessons…</p>}
+
+        {!loading && !failed && units.length === 0 && (
+          <Panel>
+            <div className="py-10 text-center">
+              <BookOpen aria-hidden="true" className="w-9 h-9 text-tuklas-primary mx-auto" />
+              <p className="mt-3 text-base font-bold text-tuklas-topbar">{statusFilter === "ALL" ? "No lessons yet" : `No lessons with the status "${statusLabel(statusFilter)}"`}</p>
+              <p className="mt-1 mb-5 text-sm text-slate-600">Write your first lesson, or import one from a Word or PDF file.</p>
+              <button type="button" onClick={() => handleNav("/teacher/lessons/new")} className={btnPrimary}><Plus className="w-4 h-4" />New Lesson</button>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              Teacher Content Studio — Lessons
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Author, edit, review, and publish interactive lessons aligned with Grade 7 MATATAG.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleNav("/teacher/curriculum")}
-            >
-              Curriculum Tree
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => handleNav("/teacher/lessons/new")}
-              className="gap-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Lesson</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* Error notification banner */}
-        {actionError && (
-          <div className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-center justify-between">
-            <span>{actionError}</span>
-            <button onClick={() => setActionError(null)} className="text-red-500 font-bold ml-2">
-              ×
-            </button>
-          </div>
+          </Panel>
         )}
 
-        {/* Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 mb-6 bg-white p-1.5 rounded-xl border border-slate-200 shadow-2xs">
-          {["ALL", "DRAFT", "REVIEW", "APPROVED", "PUBLISHED", "ARCHIVED"].map((st) => (
-            <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                statusFilter === st
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-              }`}
-            >
-              {st === "ALL" ? "All Lessons" : st}
-            </button>
-          ))}
-        </div>
-
-        {/* Lessons List Card */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          {loading ? (
-            <div className="p-12 text-center text-xs text-slate-400">Loading lessons...</div>
-          ) : lessons.length === 0 ? (
-            <div className="p-12 text-center">
-              <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-              <p className="text-sm font-semibold text-slate-700">No Lessons Found</p>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
-                No lessons match the selected filter. Start by creating a new lesson draft.
-              </p>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => handleNav("/teacher/lessons/new")}
-                className="gap-1.5"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Create New Lesson</span>
-              </Button>
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {lessons.map((lesson) => (
-                <div
-                  key={lesson.id}
-                  className="p-5 sm:p-6 hover:bg-slate-50/50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1.5 max-w-xl">
-                    <div className="flex items-center gap-2.5">
-                      <h3 className="font-bold text-base text-slate-900">{lesson.title}</h3>
-                      {getStatusBadge(lesson.status)}
+        {units.map((unit) => (
+          <Panel key={unit.key} title={unit.label} action={<span className="text-sm text-slate-600 whitespace-nowrap">{count(unit.lessons.length, "lesson")}</span>}>
+            <ul className="divide-y divide-[#E8EEFB]">
+              {unit.lessons.map((lesson) => {
+                const next = NEXT_STEP[lesson.status];
+                const mine = user?.role === "ADMIN" || !lesson.authorId || lesson.authorId === user?.id; // the server lets a teacher change only their own lessons
+                const facts = [lessonDay(lesson.title), `${lesson.estimatedMinutes} min`, count(lesson.contentBlocks?.length ?? 0, "section"), count(lesson.resources?.length ?? 0, "video or file", "videos and files")].filter(Boolean);
+                const view = () => handleNav(`/teacher/lessons/${lesson.id}/preview`);
+                return (
+                  <li key={lesson.id} className="flex flex-col md:flex-row md:items-center gap-x-4 gap-y-2.5 py-3 first:pt-1 last:pb-1">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <span aria-hidden="true" className="mt-0.5 w-9 h-9 rounded-full bg-[#E7EEFD] text-tuklas-primary text-sm font-bold flex items-center justify-center shrink-0">{lesson.sequenceOrder}</span>
+                      <div className="min-w-0">
+                        <h3 className="text-[15px] font-semibold text-tuklas-topbar leading-snug">{shortLessonTitle(lesson.title)}</h3>
+                        <p className="mt-0.5 text-sm text-slate-600">{facts.join(" • ")}</p>
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-600 line-clamp-2">{lesson.description}</p>
-
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 pt-1">
-                      <span className="font-medium text-slate-700">
-                        {lesson.unit?.term?.grade?.name || "Grade 7"} • {lesson.unit?.term?.name || "Term 1"}
-                      </span>
-                      <span>•</span>
-                      <span>{lesson.unit?.title || "Numbers & Algebra"}</span>
-                      <span>•</span>
-                      <span>⏱ {lesson.estimatedMinutes} mins</span>
-                      <span>•</span>
-                      <span>{lesson.resources?.length || 0} Resources</span>
-                      <span>•</span>
-                      <span>{lesson.contentBlocks?.length || 0} Content Blocks</span>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-md:pl-12 md:justify-end">
+                      <StatusPill status={lesson.status} />
+                      {!mine && <span className="text-sm text-slate-600">By another teacher</span>}
+                      {mine && next && <button type="button" onClick={() => handleStatusTransition(lesson, next.to)} className={btnPrimary}>{next.label}</button>}
+                      {mine && <button type="button" onClick={() => handleNav(`/teacher/lessons/${lesson.id}/edit`)} aria-label={`Edit ${lesson.title}`} className={btnOutline}>Edit</button>}
+                      {!mine && <button type="button" onClick={view} aria-label={`View ${lesson.title} as a learner`} className={btnOutline}>View as Learner</button>}
+                      {mine && (
+                        <MoreMenu
+                          label={`More for ${lesson.title}`}
+                          actions={[
+                            { label: "View as Learner", onSelect: view },
+                            { label: "Delete Lesson", onSelect: () => handleDelete(lesson), danger: true },
+                          ]}
+                        />
+                      )}
                     </div>
-                  </div>
-
-                  {/* Actions Bar */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleNav(`/teacher/lessons/${lesson.id}/edit`)}
-                      className="gap-1.5 text-xs"
-                    >
-                      <Edit className="w-3.5 h-3.5" />
-                      <span>Edit Studio</span>
-                    </Button>
-
-                    {/* Status Transitions */}
-                    {lesson.status === "DRAFT" && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => handleStatusTransition(lesson.id, "REVIEW")}
-                        className="gap-1.5 text-xs bg-amber-600 hover:bg-amber-700"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>Submit for Review</span>
-                      </Button>
-                    )}
-
-                    {lesson.status === "REVIEW" && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => handleStatusTransition(lesson.id, "APPROVED")}
-                        className="gap-1.5 text-xs bg-blue-600 hover:bg-blue-700"
-                      >
-                        <CheckCircle className="w-3.5 h-3.5" />
-                        <span>Approve</span>
-                      </Button>
-                    )}
-
-                    {lesson.status === "APPROVED" && (
-                      <Button
-                        variant="accent"
-                        size="sm"
-                        onClick={() => handleStatusTransition(lesson.id, "PUBLISHED")}
-                        className="gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700"
-                      >
-                        <Globe className="w-3.5 h-3.5" />
-                        <span>Publish</span>
-                      </Button>
-                    )}
-
-                    {lesson.status === "PUBLISHED" && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => handleNav(`/student/lessons/${lesson.id}`)}
-                        className="gap-1.5 text-xs"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Student View</span>
-                      </Button>
-                    )}
-
-                    <button
-                      onClick={() => handleDelete(lesson.id)}
-                      className="p-2 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors"
-                      title="Delete Lesson"
-                      aria-label="Delete Lesson"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        ))}
+      </TabPanel>
+    </StaffPage>
   );
 }

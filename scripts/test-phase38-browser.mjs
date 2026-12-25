@@ -53,7 +53,7 @@ check(sErr.length === 0, `No page errors or React warnings in the lesson (${sErr
 // all diagrams, wherever they appear, are valid pictures
 await sp.goto(`${base}/student/learning-path`); await sp.waitForTimeout(2500);
 const path = await sp.innerText("main");
-check(/Term 1 and Term 2/i.test(path) && /Lesson 22/i.test(path) && !/Lesson 1\b[\s\S]*Lesson 1\b/i.test(path), "Learning path names the whole course and numbers the lessons one after another (integers is Lesson 22, not 'Lesson 1')");
+check(/Terms 1(,| and) 2/i.test(path) && /Lesson 22/i.test(path) && !/Lesson 1\b[\s\S]*Lesson 1\b/i.test(path), "Learning path names the whole course and numbers the lessons one after another (integers is Lesson 22, not 'Lesson 1')");
 check(/Requires completion of/.test(path), "Locked lessons say what unlocks them");
 
 // ---- teacher, laptop

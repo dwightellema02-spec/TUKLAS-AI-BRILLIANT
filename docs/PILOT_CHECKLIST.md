@@ -17,7 +17,7 @@ Use this before and during a first small pilot (one class, 2–4 weeks). Boxes m
 
 ## C. In the first week
 - [ ] Class created, code shared, **all students joined** (class page shows the roster).
-- [ ] Pre-test assigned; **everyone** completed it (Assessments → Results shows "Not started" students).
+- [ ] Pre-test assigned; **everyone** completed it (Assessments → "View Item Analysis" on the test → "Learner Scores" shows who is "Not started").
 - [ ] 👤 Watch the first lesson in the room: where do students get stuck on the screen, not in the maths?
 - [ ] Note anything the tutor says that is wrong, confusing, or too leading. (The tutor is checked by automated tests against a scripted conversation set; it has **not** been evaluated with real students, nor with the live Gemini model.)
 

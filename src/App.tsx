@@ -11,7 +11,9 @@ import StudentPage from "@/app/student/page";
 import StudentLearningPathPage from "@/app/student/learning-path/page";
 import StudentLessonPage from "@/app/student/lessons/[id]/page";
 import StudentPracticePage from "@/app/student/practice/[id]/page";
-import StudentPracticeHistoryPage from "@/app/student/practice-history/page";
+import StudentPracticeSetsPage from "@/app/student/practice/page";
+import StudentClassesPage from "@/app/student/classes/page";
+import StudentMasteryPage from "@/app/student/mastery/page";
 import StudentMasteryDetailPage from "@/app/student/mastery/[skillId]/page";
 import TeacherPage from "@/app/teacher/page";
 import TeacherCurriculumPage from "@/app/teacher/curriculum/page";
@@ -21,6 +23,7 @@ import TeacherNewLessonPage from "@/app/teacher/lessons/new/page";
 import TeacherLessonEditorPage from "@/app/teacher/lessons/[id]/edit/page";
 import TeacherQuestionBankPage from "@/app/teacher/question-bank/page";
 import TeacherQuestionEditorPage from "@/app/teacher/questions/[id]/edit/page";
+import TeacherLessonPreviewPage from "@/app/teacher/lessons/[id]/preview/page";
 import TeacherQuestionPreviewPage from "@/app/teacher/questions/[id]/preview/page";
 import TeacherPracticeSetsPage from "@/app/teacher/practice-sets/page";
 import TeacherAISettingsPage from "@/app/teacher/ai-settings/page";
@@ -38,6 +41,7 @@ import AdminPage from "@/app/admin/page";
 import AccountPage from "@/app/account/page";
 import PrivacyPage from "@/app/privacy/page";
 import NotFound from "@/app/not-found";
+import { PageErrorBoundary } from "@/app/error";
 
 export default function App() {
   const [currentPath, setCurrentPath] = useState<string>(() => {
@@ -59,7 +63,7 @@ export default function App() {
   const navigate = (path: string) => {
     if (typeof window !== "undefined") {
       window.history.pushState({}, "", path);
-      setCurrentPath(path);
+      setCurrentPath(path.split(/[?#]/)[0] || "/"); // the page is chosen by the path alone; "?tab=..." stays in the address
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
@@ -75,7 +79,10 @@ export default function App() {
     if (normalized === "/") return <LandingPage onNavigate={navigate} />;
     if (normalized === "/student") return <StudentPage onNavigate={navigate} />;
     if (normalized === "/student/learning-path") return <StudentLearningPathPage onNavigate={navigate} />;
-    if (normalized === "/student/practice-history") return <StudentPracticeHistoryPage onNavigate={navigate} />;
+    // Practice sets and the practice history are one page (the second address is kept for old links)
+    if (normalized === "/student/practice" || normalized === "/student/practice-history") return <StudentPracticeSetsPage onNavigate={navigate} />;
+    if (normalized === "/student/classes") return <StudentClassesPage onNavigate={navigate} />;
+    if (normalized === "/student/mastery") return <StudentMasteryPage onNavigate={navigate} />;
     if (normalized === "/teacher") return <TeacherPage onNavigate={navigate} />;
     if (normalized === "/teacher/curriculum") return <TeacherCurriculumPage onNavigate={navigate} />;
     if (normalized === "/teacher/lessons") return <TeacherLessonsPage onNavigate={navigate} />;
@@ -147,6 +154,12 @@ export default function App() {
       return <TeacherUnitCurriculumPage unitId={teacherUnitMatch[1]} onNavigate={navigate} />;
     }
 
+    // Dynamic Route: /teacher/lessons/:id/preview
+    const teacherLessonPreviewMatch = normalized.match(/^\/teacher\/lessons\/([^\/]+)\/preview$/);
+    if (teacherLessonPreviewMatch) {
+      return <TeacherLessonPreviewPage lessonId={teacherLessonPreviewMatch[1]} onNavigate={navigate} />;
+    }
+
     // Dynamic Route: /teacher/lessons/:id/edit
     const teacherEditMatch = normalized.match(/^\/teacher\/lessons\/([^\/]+)\/edit$/);
     if (teacherEditMatch) {
@@ -165,7 +178,7 @@ export default function App() {
   return (
     <AuthProvider>
       <RootLayout currentPath={currentPath} onNavigate={navigate}>
-        {renderCurrentView()}
+        <PageErrorBoundary path={currentPath} onNavigateHome={() => navigate("/")}>{renderCurrentView()}</PageErrorBoundary>
       </RootLayout>
     </AuthProvider>
   );

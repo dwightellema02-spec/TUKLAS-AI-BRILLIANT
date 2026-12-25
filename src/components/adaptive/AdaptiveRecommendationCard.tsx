@@ -1,22 +1,6 @@
 import React from "react";
-import {
-  Sparkles,
-  Compass,
-  ArrowRight,
-  RotateCcw,
-  BookOpen,
-  CheckCircle2,
-  AlertCircle,
-  HelpCircle,
-  X,
-  Target,
-  TrendingUp,
-  TrendingDown,
-  Layers,
-} from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import type { AdaptiveRecommendationDTO, AdaptiveDecisionType } from "@/lib/adaptive/adaptive-types";
+import { ArrowRight, RotateCcw, Sparkles, X } from "lucide-react";
+import type { AdaptiveRecommendationDTO, AdaptiveDecisionType, QuestionDifficulty } from "@/lib/adaptive/adaptive-types";
 
 export interface AdaptiveRecommendationCardProps {
   recommendation: AdaptiveRecommendationDTO;
@@ -28,6 +12,31 @@ export interface AdaptiveRecommendationCardProps {
   className?: string;
 }
 
+const DECISION: Record<string, string> = {
+  PRACTICE_HARDER: "Advance Challenge",
+  PRACTICE_EASIER: "Foundational Practice",
+  REVIEW_PREREQUISITE: "Review Prerequisite",
+  REMEDIATE: "Concept Remediation",
+  PRACTICE_SAME_DIFFICULTY: "Keep Practicing",
+};
+
+/** Learner-friendly names for the three question difficulties. */
+export const LEVEL_NAME: Record<QuestionDifficulty, string> = { EASY: "Guided Level", MEDIUM: "Standard Level", HARD: "Challenge Level" };
+
+/** Small number line used as the picture of the next step. */
+function NumberLineIcon() {
+  return (
+    <span aria-hidden="true" className="w-[52px] h-[52px] rounded-lg bg-[#DCE8FF] text-tuklas-primary flex items-center justify-center shrink-0">
+      <svg viewBox="0 0 44 30" className="w-10 h-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 11h38M6 8l-3 3 3 3M38 8l3 3-3 3M12 7v8M22 7v8M32 7v8" />
+        <text x="12" y="27" fontSize="10" stroke="none" fill="currentColor" textAnchor="middle" fontWeight="600">0</text>
+        <text x="32" y="27" fontSize="10" stroke="none" fill="currentColor" textAnchor="middle" fontWeight="600">1</text>
+      </svg>
+    </span>
+  );
+}
+
+/** "Your Next Step (Adaptive)": what the adaptive rules suggest now, and why. */
 export function AdaptiveRecommendationCard({
   recommendation,
   onStartActivity,
@@ -37,166 +46,66 @@ export function AdaptiveRecommendationCard({
   loading = false,
   className = "",
 }: AdaptiveRecommendationCardProps) {
-  const { decisionType, confidence, targetDifficulty, explanation } = recommendation;
-
-  const getDecisionBadge = (decision: AdaptiveDecisionType) => {
-    switch (decision) {
-      case "PRACTICE_HARDER":
-        return {
-          label: "Advance Challenge",
-          variant: "success" as const,
-          icon: TrendingUp,
-          bgClass: "from-emerald-50/80 via-white to-teal-50/50 border-emerald-200",
-          accentColor: "text-emerald-700",
-        };
-      case "PRACTICE_EASIER":
-        return {
-          label: "Foundational Practice",
-          variant: "warning" as const,
-          icon: TrendingDown,
-          bgClass: "from-amber-50/80 via-white to-orange-50/50 border-amber-200",
-          accentColor: "text-amber-700",
-        };
-      case "REVIEW_PREREQUISITE":
-        return {
-          label: "Review Prerequisite",
-          variant: "info" as const,
-          icon: Layers,
-          bgClass: "from-blue-50/80 via-white to-indigo-50/50 border-blue-200",
-          accentColor: "text-blue-700",
-        };
-      case "REMEDIATE":
-        return {
-          label: "Concept Remediation",
-          variant: "warning" as const,
-          icon: AlertCircle,
-          bgClass: "from-rose-50/70 via-white to-amber-50/40 border-rose-200",
-          accentColor: "text-rose-700",
-        };
-      case "PRACTICE_SAME_DIFFICULTY":
-      default:
-        return {
-          label: "Keep Practicing",
-          variant: "info" as const,
-          icon: Compass,
-          bgClass: "from-teal-50/80 via-white to-slate-50 border-teal-200",
-          accentColor: "text-teal-700",
-        };
-    }
-  };
-
-  const badgeConfig = getDecisionBadge(decisionType);
-  const IconComponent = badgeConfig.icon;
+  const { decisionType, targetDifficulty, explanation } = recommendation;
+  const practice = recommendation.recommendedActivityType === "PRACTICE_SET" || !recommendation.lessonId;
+  const topic = recommendation.skillTitle || recommendation.lessonTitle || "Recommended step";
+  const title = `${practice ? "Practice" : "Lesson"}: ${topic}${practice && targetDifficulty ? ` (${LEVEL_NAME[targetDifficulty]})` : ""}`;
+  const activity = recommendation.recommendedActivityTitle || explanation?.nextStep;
+  const iconButton = "w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-tuklas-primary hover:bg-[#EEF3FF] disabled:opacity-50";
 
   return (
-    <div
-      className={`rounded-2xl border bg-gradient-to-br p-5 sm:p-6 shadow-xs space-y-4 transition-all ${badgeConfig.bgClass} ${className}`}
-    >
-      {/* Top Meta Bar */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-white shadow-2xs border border-slate-200/80 flex items-center justify-center shrink-0">
-            <IconComponent className={`w-5 h-5 ${badgeConfig.accentColor}`} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Adaptive Next Step
-              </span>
-              <Badge variant={badgeConfig.variant} className="text-[10px] uppercase font-bold">
-                {badgeConfig.label}
-              </Badge>
-              {targetDifficulty && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">
-                  Target: {targetDifficulty}
-                </span>
-              )}
-            </div>
-            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">
-              {recommendation.skillTitle || recommendation.lessonTitle || "Recommended Learning Step"}
-            </h3>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
+    <section aria-label="Your next step" className={`bg-white rounded-2xl border border-[#D9E2F5] shadow-card p-4 sm:p-5 min-w-0 flex flex-col @container ${className}`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3">
+        <h2 className="flex items-center gap-2.5 text-[17px] sm:text-lg font-bold text-tuklas-topbar mr-auto">
+          <Sparkles aria-hidden="true" className="w-[22px] h-[22px] text-tuklas-primary" />
+          Your Next Step (Adaptive)
+        </h2>
+        <span className="rounded-full bg-[#E3ECFD] text-tuklas-primary text-xs font-medium px-3 py-1">Adaptive Recommendation</span>
+        <span className="flex items-center gap-0.5">
           {onRefresh && (
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={loading}
-              title="Recalculate recommendation"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/80 transition-colors cursor-pointer"
-            >
-              <RotateCcw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <button type="button" onClick={onRefresh} disabled={loading} title="Recalculate recommendation" aria-label="Recalculate recommendation" className={iconButton}>
+              <RotateCcw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             </button>
           )}
           {onDismiss && (
-            <button
-              type="button"
-              onClick={() => onDismiss(recommendation.id)}
-              title="Dismiss recommendation"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/80 transition-colors cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
+            <button type="button" onClick={() => onDismiss(recommendation.id)} title="Dismiss recommendation" aria-label="Dismiss recommendation" className={iconButton}>
+              <X className="w-4 h-4" />
             </button>
           )}
+        </span>
+      </div>
+
+      <div className="flex items-start gap-3.5">
+        <NumberLineIcon />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-semibold text-tuklas-topbar leading-snug">{title}</h3>
+          <p className="text-xs text-slate-600 mt-0.5">
+            {DECISION[decisionType as AdaptiveDecisionType] ?? DECISION.PRACTICE_SAME_DIFFICULTY}
+            {activity ? ` • ${activity}` : ""}
+          </p>
         </div>
       </div>
 
-      {/* Explanation & Motivation */}
-      <div className="space-y-2 bg-white/80 rounded-xl p-4 border border-slate-100/80 text-xs sm:text-sm">
-        <p className="text-slate-800 font-medium leading-relaxed">
-          {explanation?.message || recommendation.reason}
-        </p>
-
+      <div className="mt-3 text-sm text-slate-700 leading-relaxed space-y-1.5 flex-1">
+        <p>{explanation?.message || recommendation.reason}</p>
         {explanation?.reason && (
-          <div className="text-slate-500 flex items-start gap-1.5 pt-1 border-t border-slate-100">
-            <span className="font-semibold text-slate-700 shrink-0">Why:</span>
-            <span>{explanation.reason}</span>
-          </div>
+          <p className="text-[13px] text-slate-600"><span className="font-semibold text-slate-800">Why: </span>{explanation.reason}</p>
         )}
-
-        {explanation?.encouragement && (
-          <div className="text-emerald-700 font-medium flex items-center gap-1.5 pt-0.5 text-[11px] sm:text-xs">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span>{explanation.encouragement}</span>
-          </div>
-        )}
+        {explanation?.encouragement && <p className="text-[13px] font-medium text-emerald-700">{explanation.encouragement}</p>}
       </div>
 
-      {/* Recommended Activity Details & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-        <div className="text-xs text-slate-600">
-          <span className="font-bold text-slate-800">Action: </span>
-          <span>{recommendation.recommendedActivityTitle || explanation?.nextStep || "Complete guided practice"}</span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {onAskTutor && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onAskTutor(recommendation)}
-              className="gap-1.5 text-xs bg-white text-teal-800 border-teal-200 hover:bg-teal-50"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-teal-600" />
-              <span>Ask AI Tutor</span>
-            </Button>
-          )}
-
-          {onStartActivity && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => onStartActivity(recommendation)}
-              className="gap-1.5 text-xs font-bold"
-            >
-              <span>Start Activity</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Button>
-          )}
-        </div>
+      <div className="mt-4 flex flex-col @min-[370px]:flex-row gap-2.5">
+        {onStartActivity && (
+          <button type="button" onClick={() => onStartActivity(recommendation)} className="@min-[370px]:flex-1 h-11 shrink-0 px-5 rounded-lg border-[1.5px] border-tuklas-primary text-tuklas-primary bg-white hover:bg-tuklas-primary hover:text-white text-[15px] font-semibold flex items-center justify-center gap-2 transition-colors">
+            {practice ? "Start Practice" : "Open Lesson"} <ArrowRight aria-hidden="true" className="w-4 h-4" />
+          </button>
+        )}
+        {onAskTutor && (
+          <button type="button" onClick={() => onAskTutor(recommendation)} className="h-11 px-5 rounded-lg text-tuklas-primary hover:bg-[#EEF3FF] text-sm font-semibold flex items-center justify-center gap-2">
+            <Sparkles aria-hidden="true" className="w-4 h-4" /> Ask AI Tutor
+          </button>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

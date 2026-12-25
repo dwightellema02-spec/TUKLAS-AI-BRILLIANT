@@ -9,13 +9,13 @@ export function PrivacyNoticeView({ compact = false }: { compact?: boolean }) {
   useEffect(() => {
     fetch("/api/privacy-notice").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => setNotice(j.data)).catch(() => setError(true));
   }, []);
-  if (error) return <p role="alert" className="text-sm text-red-700">The privacy notice could not be loaded. Please try again, or ask your teacher.</p>;
-  if (!notice) return <p className="text-sm text-slate-500">Loading the privacy notice...</p>;
+  if (error) return <p role="alert" className="text-sm text-[#B42318]">The privacy notice could not be loaded. Please try again, or ask your teacher.</p>;
+  if (!notice) return <p className="text-sm text-slate-600">Loading the privacy notice…</p>;
   return (
-    <div data-testid="privacy-notice" className={compact ? "space-y-3 text-sm" : "space-y-5 text-sm sm:text-base"}>
+    <div data-testid="privacy-notice" className={compact ? "space-y-3.5 text-sm" : "space-y-6 text-[15px]"}>
       {notice.sections.map((s) => (
-        <section key={s.id}>
-          <h2 className={compact ? "font-bold text-slate-900" : "text-lg font-bold text-slate-900"}>{s.title}</h2>
+        <section key={s.id} id={compact ? undefined : `privacy-${s.id}`} className="scroll-mt-24">
+          <h2 className={compact ? "text-[15px] font-bold text-tuklas-topbar" : "text-lg font-bold text-tuklas-topbar"}>{s.title}</h2>
           {s.paragraphs.map((p, i) => <p key={i} className="text-slate-700 leading-relaxed mt-1">{p}</p>)}
         </section>
       ))}

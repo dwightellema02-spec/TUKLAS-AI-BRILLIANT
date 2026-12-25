@@ -1,26 +1,10 @@
-import { TEMPLATE_MARK } from "@/lib/lesson/template-mark";
 import React, { useState } from "react";
 import { BlockType } from "@prisma/client";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import {
-  ArrowUp,
-  ArrowDown,
-  Trash2,
-  Plus,
-  Type,
-  HelpCircle,
-  Lightbulb,
-  CheckCircle2,
-  Sparkles,
-  BookOpen,
-  Compass,
-  ImageIcon,
-  Youtube,
-  Target,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, CheckCircle2, ChevronDown, HelpCircle, Image, Lightbulb, ListChecks, Plus, Ruler, Star, Target, Trash2, Type, Youtube } from "lucide-react";
+import { ContentBlockRenderer } from "@/components/lesson/ContentBlockRenderer";
+import { btnOutline, btnPrimary, field, fieldLabel, selectField } from "@/components/ui/styles";
+import { TEMPLATE_MARK } from "@/lib/lesson/template-mark";
+import { SectionFields } from "./SectionFields";
 
 export interface ContentBlock {
   id?: string;
@@ -36,27 +20,26 @@ export interface ContentBlockEditorProps {
   onChange: (blocks: ContentBlock[]) => void;
 }
 
-export const ALL_BLOCK_TYPES: {
-  type: BlockType;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  desc: string;
-}[] = [
-  { type: "TEXT", label: "Text", icon: Type, desc: "Instructional explanations, definitions, and LaTeX formulas." },
-  { type: "IMAGE", label: "Image", icon: ImageIcon, desc: "Educational diagram, geometry visual, or concept graphic." },
-  { type: "VIDEO", label: "Video", icon: Youtube, desc: "Curated Mathisipan or YouTube video with privacy embed." },
-  { type: "EXAMPLE", label: "Example", icon: BookOpen, desc: "Worked problem with steps and progressive answer reveal." },
-  { type: "QUESTION", label: "Question", icon: HelpCircle, desc: "Active problem-solving item with hint, options, and feedback." },
-  { type: "INTERACTIVE", label: "Interactive", icon: Compass, desc: "Interactive conceptual widget (e.g. Number Line Explorer)." },
-  { type: "HINT", label: "Hint", icon: Lightbulb, desc: "Collapsible scaffolded thinking tip or mnemonic reminder." },
-  { type: "CHECKPOINT", label: "Checkpoint", icon: CheckCircle2, desc: "Formative checkpoint pausing progress for verification." },
-  { type: "PRACTICE", label: "Practice", icon: Target, desc: "Targeted skill practice launchpad with standard linkage." },
-  { type: "SUMMARY", label: "Summary", icon: Sparkles, desc: "Recap of essential rules, takeaways, and principles." },
+const SECTION_KINDS: { type: BlockType; label: string; icon: React.ComponentType<{ className?: string }>; desc: string }[] = [
+  { type: "TEXT", label: "Text", icon: Type, desc: "Explain an idea, with math" },
+  { type: "IMAGE", label: "Picture", icon: Image, desc: "A diagram or photo with a caption" },
+  { type: "VIDEO", label: "Video", icon: Youtube, desc: "A YouTube video in the lesson" },
+  { type: "EXAMPLE", label: "Example", icon: ListChecks, desc: "A problem solved step by step" },
+  { type: "QUESTION", label: "Question", icon: HelpCircle, desc: "Answer choices with a hint" },
+  { type: "INTERACTIVE", label: "Number Line", icon: Ruler, desc: "Points that learners can move" },
+  { type: "HINT", label: "Hint", icon: Lightbulb, desc: "A tip that learners can open" },
+  { type: "CHECKPOINT", label: "Checkpoint", icon: CheckCircle2, desc: "A quick check with answer choices" },
+  { type: "PRACTICE", label: "Practice", icon: Target, desc: "A button to the practice set" },
+  { type: "SUMMARY", label: "Summary", icon: Star, desc: "The key points of the lesson" },
 ];
 
+const headerButton = "w-9 h-9 flex items-center justify-center rounded-lg text-slate-500 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-500";
+
+/** The sections of a lesson, in order. One section is open for editing at a time. */
 export function ContentBlockEditor({ blocks, onChange }: ContentBlockEditorProps) {
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(0);
+  const [preview, setPreview] = useState(false);
 
   const handleAddBlock = (type: BlockType) => {
     let defaultTitle = "";
@@ -124,25 +107,13 @@ export function ContentBlockEditor({ blocks, onChange }: ContentBlockEditorProps
     const updated = [...blocks, newBlock];
     onChange(updated);
     setShowAddMenu(false);
+    setPreview(false);
     setExpandedIndex(updated.length - 1);
   };
 
   const handleUpdate = (index: number, updates: Partial<ContentBlock>) => {
     const updated = [...blocks];
     updated[index] = { ...updated[index], ...updates };
-    onChange(updated);
-  };
-
-  const handleUpdateMeta = (index: number, key: string, value: any) => {
-    const updated = [...blocks];
-    let currentMeta: Record<string, any> = {};
-    if (updated[index].metadata) {
-      try {
-        currentMeta = JSON.parse(updated[index].metadata!);
-      } catch {}
-    }
-    currentMeta[key] = value;
-    updated[index].metadata = JSON.stringify(currentMeta);
     onChange(updated);
   };
 
@@ -162,327 +133,104 @@ export function ContentBlockEditor({ blocks, onChange }: ContentBlockEditorProps
 
     const reordered = updated.map((b, i) => ({ ...b, sequenceOrder: i + 1 }));
     onChange(reordered);
-    setExpandedIndex(targetIndex);
+    // the open section stays open when it, or its neighbour, is moved
+    setExpandedIndex((cur) => (cur === index ? targetIndex : cur === targetIndex ? index : cur));
   };
 
   const handleDelete = (index: number) => {
+    if (!window.confirm(`Delete the section "${blocks[index].title || `Section ${index + 1}`}"?`)) return;
     const filtered = blocks.filter((_, i) => i !== index);
     const reordered = filtered.map((b, i) => ({ ...b, sequenceOrder: i + 1 }));
     onChange(reordered);
     setExpandedIndex(null);
   };
 
+  const toggle = (index: number) => {
+    setPreview(false);
+    setExpandedIndex(expandedIndex === index ? null : index);
+  };
+
   return (
-    <div className="space-y-4">
-      {blocks.length === 0 ? (
-        <div className="p-8 rounded-2xl border-2 border-dashed border-slate-200 text-center bg-slate-50/50">
-          <BookOpen className="w-10 h-10 text-slate-400 mx-auto mb-2" />
-          <p className="text-sm font-semibold text-slate-700">No Content Blocks Added</p>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
-            Break the lesson down into digestible sections: text explanations, worked examples, interactive widgets, checkpoints, and summaries.
-          </p>
-          <Button variant="primary" size="sm" onClick={() => setShowAddMenu(true)} className="gap-1.5">
-            <Plus className="w-4 h-4" />
-            <span>Add First Section</span>
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {blocks.map((block, index) => {
-            const meta = ALL_BLOCK_TYPES.find((b) => b.type === block.type) || ALL_BLOCK_TYPES[0];
-            const Icon = meta.icon;
-            const isExpanded = expandedIndex === index;
-
-            let parsedMeta: any = {};
-            if (block.metadata) {
-              try {
-                parsedMeta = JSON.parse(block.metadata);
-              } catch {}
-            }
-
-            return (
-              <div
-                key={block.id || `blk_${index}`}
-                className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden transition-all duration-150"
-              >
-                {/* Header row */}
-                <div className="p-3 bg-slate-50/70 border-b border-slate-100 flex items-center justify-between">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-6 h-6 rounded-md bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">
-                      {index + 1}
-                    </span>
-                    <Badge variant="secondary" className="gap-1 text-[10px] shrink-0">
-                      <Icon className="w-3 h-3 text-slate-500" />
-                      <span>{meta.label}</span>
-                    </Badge>
-                    <span className="text-xs font-semibold text-slate-900 truncate">
-                      {block.title || `Untitled Section ${index + 1}`}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      disabled={index === 0}
-                      onClick={() => handleMove(index, "up")}
-                      className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 rounded-md"
-                      title="Move Up"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={index === blocks.length - 1}
-                      onClick={() => handleMove(index, "down")}
-                      className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 rounded-md"
-                      title="Move Down"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setExpandedIndex(isExpanded ? null : index)}
-                      className="p-1 text-slate-400 hover:text-slate-700 rounded-md"
-                      title={isExpanded ? "Collapse" : "Expand"}
-                    >
-                      {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(index)}
-                      className="p-1 text-red-400 hover:text-red-700 rounded-md"
-                      title="Delete Section"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Form fields when expanded */}
-                {isExpanded && (
-                  <div className="p-4 space-y-4 bg-white">
-                    {/* Section Type & Title */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                          Section Type
-                        </label>
-                        <select
-                          value={block.type}
-                          onChange={(e) => handleUpdate(index, { type: e.target.value as BlockType })}
-                          className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white font-medium"
-                        >
-                          {ALL_BLOCK_TYPES.map((t) => (
-                            <option key={t.type} value={t.type}>
-                              {t.label} ({t.type})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                          Section Title
-                        </label>
-                        <input
-                          type="text"
-                          value={block.title || ""}
-                          onChange={(e) => handleUpdate(index, { title: e.target.value })}
-                          placeholder="e.g. 1. Introduction to the topic"
-                          className="w-full text-xs p-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Type-Specific Editors */}
-                    {block.type === "IMAGE" && (
-                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-                          Image Properties
-                        </span>
-                        <div>
-                          <label className="text-[11px] font-medium text-slate-700 block mb-1">Image URL</label>
-                          <input
-                            type="text"
-                            value={parsedMeta.url || ""}
-                            onChange={(e) => handleUpdateMeta(index, "url", e.target.value)}
-                            placeholder="https://... or /storage/..."
-                            className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[11px] font-medium text-slate-700 block mb-1">Accessible Alt Text (Required)</label>
-                          <input
-                            type="text"
-                            value={parsedMeta.alt || ""}
-                            onChange={(e) => handleUpdateMeta(index, "alt", e.target.value)}
-                            placeholder="Descriptive text for accessibility"
-                            className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {block.type === "VIDEO" && (
-                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-                          Video Configuration
-                        </span>
-                        <div>
-                          <label className="text-[11px] font-medium text-slate-700 block mb-1">YouTube URL or Video ID</label>
-                          <input
-                            type="text"
-                            value={parsedMeta.youtubeId || parsedMeta.url || ""}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              const match = val.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
-                              const id = match ? match[1] : val;
-                              handleUpdateMeta(index, "youtubeId", id);
-                              handleUpdateMeta(index, "url", val);
-                            }}
-                            placeholder="e.g. https://www.youtube.com/watch?v=oxkHZZpP2oQ"
-                            className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {(block.type === "CHECKPOINT" || block.type === "QUESTION") && (
-                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-                          Interactive Assessment Configuration
-                        </span>
-                        <div>
-                          <label className="text-[11px] font-medium text-slate-700 block mb-1">Question Prompt</label>
-                          <input
-                            type="text"
-                            value={parsedMeta.question || block.content || ""}
-                            onChange={(e) => {
-                              handleUpdateMeta(index, "question", e.target.value);
-                              handleUpdate(index, { content: e.target.value });
-                            }}
-                            placeholder="Enter the prompt here"
-                            className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[11px] font-medium text-slate-700 block mb-1">
-                            Answer Options (comma-separated or one per line)
-                          </label>
-                          <input
-                            type="text"
-                            value={Array.isArray(parsedMeta.options) ? parsedMeta.options.join(", ") : ""}
-                            onChange={(e) => {
-                              const opts = e.target.value.split(",").map((s) => s.trim()).filter(Boolean);
-                              handleUpdateMeta(index, "options", opts);
-                            }}
-                            placeholder="e.g. 12, 15, 18"
-                            className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
-                          />
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <div>
-                            <label className="text-[11px] font-medium text-slate-700 block mb-1">Correct Answer</label>
-                            <input
-                              type="text"
-                              value={parsedMeta.correctAnswer || ""}
-                              onChange={(e) => handleUpdateMeta(index, "correctAnswer", e.target.value)}
-                              placeholder="e.g. 15"
-                              className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[11px] font-medium text-slate-700 block mb-1">Explanation</label>
-                            <input
-                              type="text"
-                              value={parsedMeta.explanation || ""}
-                              onChange={(e) => handleUpdateMeta(index, "explanation", e.target.value)}
-                              placeholder="Why this answer is mathematically correct"
-                              className="w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Primary Content Editor */}
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-[11px] font-bold text-slate-600">
-                          {block.type === "EXAMPLE"
-                            ? "Problem & Steps Walkthrough (Markdown / LaTeX)"
-                            : block.type === "SUMMARY"
-                            ? "Summary Bullet Points"
-                            : "Content Body / Markdown"}
-                        </label>
-                        <span className="text-[10px] text-slate-400">Supports KaTeX: $a + b$</span>
-                      </div>
-                      <textarea
-                        rows={4}
-                        value={block.content}
-                        onChange={(e) => handleUpdate(index, { content: e.target.value })}
-                        placeholder="Enter instructional text, worked example steps, or math formulas..."
-                        className="w-full text-xs p-2.5 rounded-lg border border-slate-200 font-mono leading-relaxed focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+    <div className="space-y-3">
+      {blocks.length === 0 && !showAddMenu && (
+        <div className="rounded-xl border border-dashed border-[#C9D3EA] bg-[#F8FAFF] px-4 py-8 text-center">
+          <p className="text-[15px] font-semibold text-tuklas-topbar">No sections yet</p>
+          <p className="mt-1 mb-4 text-sm text-slate-600 max-w-md mx-auto">Build the lesson from short sections: a text, a worked example, a checkpoint and a summary.</p>
+          <button type="button" onClick={() => setShowAddMenu(true)} className={btnPrimary}><Plus className="w-4 h-4" />Add First Section</button>
         </div>
       )}
 
-      {/* Add Section Launcher */}
-      {!showAddMenu ? (
-        <Button
-          variant="outline"
-          fullWidth
-          onClick={() => setShowAddMenu(true)}
-          className="border-dashed py-3 text-xs gap-1.5 text-slate-600 hover:text-blue-600 hover:border-blue-300"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Lesson Section</span>
-        </Button>
-      ) : (
-        <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
-              Select Section Type to Add
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowAddMenu(false)}
-              className="text-slate-400 hover:text-slate-700 text-xs font-semibold"
-            >
-              Cancel
-            </button>
-          </div>
+      {blocks.length > 0 && (
+        <ol className="space-y-2.5">
+          {blocks.map((block, index) => {
+            const kind = SECTION_KINDS.find((b) => b.type === block.type) || SECTION_KINDS[0];
+            const Icon = kind.icon;
+            const isExpanded = expandedIndex === index;
+            const name = block.title || `Section ${index + 1}`;
+            return (
+              <li key={block.id || `blk_${index}`} data-testid="lesson-section" className={`rounded-xl border bg-white ${isExpanded ? "border-tuklas-primary" : "border-[#D9E2F5]"}`}>
+                <div className="flex items-center gap-1 pr-2">
+                  <button type="button" onClick={() => toggle(index)} aria-expanded={isExpanded} title={isExpanded ? "Collapse" : "Expand"} className="flex-1 min-w-0 flex items-center gap-3 px-3 sm:px-3.5 py-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tuklas-primary">
+                    <span className="w-8 h-8 rounded-full bg-[#E7EEFD] text-tuklas-primary text-sm font-bold flex items-center justify-center shrink-0">{index + 1}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="flex items-center gap-1.5 text-[13px] font-medium text-slate-600"><Icon aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />{kind.label}</span>
+                      <span className="block text-[15px] font-semibold text-tuklas-topbar leading-snug max-sm:line-clamp-2">{name}</span>
+                    </span>
+                    <ChevronDown aria-hidden="true" className={`w-[18px] h-[18px] shrink-0 text-slate-500 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+                  </button>
+                  <span className={`flex shrink-0 ${isExpanded ? "" : "max-sm:hidden"}`}>
+                    <button type="button" disabled={index === 0} onClick={() => handleMove(index, "up")} aria-label={`Move ${name} up`} title="Move up" className={`${headerButton} hover:bg-[#E7EEFD] hover:text-tuklas-primary`}><ArrowUp className="w-4 h-4" /></button>
+                    <button type="button" disabled={index === blocks.length - 1} onClick={() => handleMove(index, "down")} aria-label={`Move ${name} down`} title="Move down" className={`${headerButton} hover:bg-[#E7EEFD] hover:text-tuklas-primary`}><ArrowDown className="w-4 h-4" /></button>
+                    <button type="button" onClick={() => handleDelete(index)} aria-label={`Delete ${name}`} title="Delete section" className={`${headerButton} hover:bg-[#FEF3F2] hover:text-[#B42318]`}><Trash2 className="w-4 h-4" /></button>
+                  </span>
+                </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {ALL_BLOCK_TYPES.map((b) => {
-              const Icon = b.icon;
-              return (
-                <button
-                  key={b.type}
-                  type="button"
-                  onClick={() => handleAddBlock(b.type)}
-                  className="p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 text-left transition-all group flex flex-col gap-1.5"
-                >
-                  <div className="w-7 h-7 rounded-lg bg-slate-100 group-hover:bg-blue-600 group-hover:text-white flex items-center justify-center text-slate-600 transition-colors">
-                    <Icon className="w-3.5 h-3.5" />
+                {isExpanded && (
+                  <div className="border-t border-[#E8EEFB] p-3.5 sm:p-4 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-[190px_minmax(0,1fr)] gap-4">
+                      <div>
+                        <label htmlFor="section-type" className={fieldLabel}>Type</label>
+                        <select id="section-type" value={block.type} onChange={(e) => handleUpdate(index, { type: e.target.value as BlockType })} className={selectField}>
+                          {SECTION_KINDS.map((t) => <option key={t.type} value={t.type}>{t.label}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="section-title" className={fieldLabel}>Section title</label>
+                        <input id="section-title" type="text" maxLength={200} value={block.title || ""} onChange={(e) => handleUpdate(index, { title: e.target.value })} placeholder="e.g. 1. Introduction to the topic" className={field} />
+                      </div>
+                    </div>
+                    <SectionFields block={block} onChange={(updates) => handleUpdate(index, updates)} />
+                    <div>
+                      <button type="button" onClick={() => setPreview(!preview)} aria-expanded={preview} className={btnOutline}><BookOpen className="w-4 h-4" />{preview ? "Hide the Learner View" : "Show the Learner View"}</button>
+                      {preview && (
+                        <div data-testid="section-preview" className="mt-3 rounded-xl border border-[#D9E2F5] bg-white p-4 sm:p-5">
+                          <ContentBlockRenderer key={`${block.type}${block.metadata}`} block={{ ...block, id: block.id || "preview", lessonId: "" }} readOnly />
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-xs font-bold text-slate-900 block group-hover:text-blue-700">
-                      {b.label}
-                    </span>
-                    <span className="text-[10px] text-slate-400 line-clamp-1">
-                      {b.desc}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      {blocks.length > 0 && !showAddMenu && <button type="button" onClick={() => setShowAddMenu(true)} className={`${btnOutline} w-full`}><Plus className="w-4 h-4" />Add Lesson Section</button>}
+
+      {showAddMenu && (
+        <div className="rounded-xl border border-[#D9E2F5] bg-[#F8FAFF] p-3.5 sm:p-4">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h3 className="text-[15px] font-bold text-tuklas-topbar">Choose a section to add</h3>
+            <button type="button" onClick={() => setShowAddMenu(false)} className="px-2 py-1.5 text-sm font-semibold text-tuklas-primary hover:underline">Cancel</button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 min-[90rem]:grid-cols-3 gap-2.5">
+            {SECTION_KINDS.map(({ type, label, icon: Icon, desc }) => (
+              <button key={type} type="button" onClick={() => handleAddBlock(type)} className="flex items-start gap-3 rounded-xl border border-[#D9E2F5] bg-white px-3.5 py-3 text-left hover:border-tuklas-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tuklas-primary">
+                <Icon aria-hidden="true" className="mt-0.5 w-5 h-5 shrink-0 text-tuklas-primary" />
+                <span className="min-w-0"><span className="block text-sm font-bold text-tuklas-topbar">{label}</span><span className="block mt-0.5 text-sm text-slate-600 leading-snug">{desc}</span></span>
+              </button>
+            ))}
           </div>
         </div>
       )}

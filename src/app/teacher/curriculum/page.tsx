@@ -1,31 +1,26 @@
-import React, { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth/auth-context";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, BookOpen, GraduationCap, ListChecks, Plus, Settings2 } from "lucide-react";
 import { AddUnitForm } from "@/components/teacher/AddUnitForm";
-import {
-  BookOpen,
-  ArrowLeft,
-  ChevronRight,
-  Plus,
-  Layers,
-  GraduationCap,
-  Calendar,
-  CheckCircle2,
-  FolderOpen,
-  Sparkles,
-} from "lucide-react";
+import { Chip, StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
+import { MathText } from "@/components/ui/MathText";
+import { PageState } from "@/components/ui/PageState";
+import { Panel } from "@/components/ui/Panel";
+import { StatusPill } from "@/components/ui/StatusPill";
+import { btnLink, btnOutline, btnPrimary } from "@/components/ui/styles";
 
 export interface TeacherCurriculumPageProps {
   onNavigate?: (path: string) => void;
 }
 
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const moveButton = "w-9 h-9 flex items-center justify-center rounded-lg border border-[#C9D3EA] bg-white text-slate-600 hover:border-tuklas-primary hover:text-tuklas-primary disabled:opacity-40 disabled:hover:border-[#C9D3EA] disabled:hover:text-slate-600";
+
 export default function TeacherCurriculumPage({ onNavigate }: TeacherCurriculumPageProps) {
-  const { user } = useAuth();
   const [curriculum, setCurriculum] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+  const details = useRef<HTMLDivElement>(null);
 
   const handleNav = (path: string) => {
     if (onNavigate) onNavigate(path);
@@ -33,6 +28,7 @@ export default function TeacherCurriculumPage({ onNavigate }: TeacherCurriculumP
   };
 
   const fetchCurriculum = React.useCallback(async (selectId?: string) => {
+    setFailed(false);
     try {
       const res = await fetch("/api/curriculum");
       if (res.ok) {
@@ -42,9 +38,10 @@ export default function TeacherCurriculumPage({ onNavigate }: TeacherCurriculumP
         const firstUnit = (json.data?.[0]?.grades?.[0]?.terms ?? []).flatMap((t: any) => t.units ?? [])[0];
         if (selectId) setSelectedUnitId(selectId);
         else if (firstUnit) setSelectedUnitId((cur: any) => cur ?? firstUnit.id);
-      }
+      } else setFailed(true);
     } catch (err) {
       console.error("Error fetching curriculum:", err);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -55,7 +52,6 @@ export default function TeacherCurriculumPage({ onNavigate }: TeacherCurriculumP
   const currentGrade = currentSubject?.grades?.[0];
   // every term of the grade, not only the first: a unit is shown with the term it belongs to
   const terms: any[] = currentGrade?.terms || [];
-  const currentTerm = terms[0];
   const units: any[] = terms.flatMap((t: any) => (t.units || []).map((u: any) => ({ ...u, termName: t.name })));
   const [moveError, setMoveError] = useState<string | null>(null);
   const termUnits = (u: any) => units.filter((x: any) => x.termName === u.termName);
@@ -70,261 +66,128 @@ export default function TeacherCurriculumPage({ onNavigate }: TeacherCurriculumP
     else fetchCurriculum(u.id);
   };
   const selectedUnit = units.find((u: any) => u.id === selectedUnitId) || units[0];
+  const choose = (id: string) => {
+    setSelectedUnitId(id);
+    // on a narrow screen the details are below the list
+    if (window.innerWidth < 1280) requestAnimationFrame(() => details.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
+
+  if (loading) return <PageState loading title="Opening the curriculum…" />;
+  if (failed && units.length === 0) return <PageState title="The curriculum could not be loaded" text="Check the internet connection, then try again." onRetry={() => fetchCurriculum()} />;
 
   return (
-    <div className="py-8 sm:py-12 bg-slate-50 min-h-[calc(100vh-140px)]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        {/* Navigation & Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div>
-            <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-              <button
-                onClick={() => handleNav("/teacher")}
-                className="hover:text-blue-600 transition-colors flex items-center gap-1"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Teacher Dashboard</span>
-              </button>
-              <span>/</span>
-              <span className="text-slate-900 font-medium">Curriculum Management</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              Curriculum Hierarchy Explorer
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Browse competencies, skills, and lesson assignments aligned with MATATAG standards.
-            </p>
-          </div>
+    <StaffPage className="space-y-4 xl:space-y-5">
+      <StaffHead
+        crumbs={[{ label: "Dashboard", path: "/teacher" }, { label: "Lessons", path: "/teacher/lessons" }, { label: "Curriculum" }]}
+        onNavigate={handleNav}
+        title="Curriculum"
+        text="The units of the subject, with the lessons, competencies and skills in each one."
+        chips={
+          <>
+            <Chip icon={<BookOpen />}>{currentSubject?.name || "Mathematics"}</Chip>
+            <Chip icon={<GraduationCap />}>{currentGrade?.name || "Grade 7"}</Chip>
+            <Chip>{terms.map((t: any) => t.name).join(", ") || "Term 1"}</Chip>
+          </>
+        }
+        actions={
+          <>
+            <button type="button" onClick={() => handleNav("/teacher/lessons")} className={btnOutline}>All Lessons</button>
+            <button type="button" onClick={() => handleNav("/teacher/lessons/new")} className={btnPrimary}><Plus className="w-4 h-4" />New Lesson</button>
+          </>
+        }
+      />
 
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleNav("/teacher/lessons")}
-            >
-              View Lessons
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => handleNav("/teacher/lessons/new")}
-              className="gap-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create New Lesson</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* Curriculum Path Badges */}
-        <div className="bg-white rounded-xl border border-slate-200 p-4 mb-6 shadow-2xs flex flex-wrap items-center gap-2 text-xs">
-          <Badge variant="default" className="text-xs py-1">
-            Subject: {currentSubject?.name || "Mathematics"} ({currentSubject?.code || "MATH"})
-          </Badge>
-          <ChevronRight className="w-4 h-4 text-slate-300" />
-          <Badge variant="secondary" className="text-xs py-1">
-            Grade: {currentGrade?.name || "Grade 7"}
-          </Badge>
-          <ChevronRight className="w-4 h-4 text-slate-300" />
-          <Badge variant="info" className="text-xs py-1">
-            {terms.length > 1 ? "Terms" : "Term"}: {terms.map((t: any) => t.name).join(", ") || "Term 1"}
-          </Badge>
-        </div>
-
-        {/* Units & Details Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column: Units List */}
-          <div className="space-y-3">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Curriculum Units
-            </h2>
-
-            {loading ? (
-              <p className="text-xs text-slate-400">Loading curriculum units...</p>
-            ) : (
-              units.map((unit: any) => {
-                const isSelected = unit.id === selectedUnit?.id;
-                return (
-                  <div
-                    key={unit.id}
-                    onClick={() => setSelectedUnitId(unit.id)}
-                    className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                      isSelected
-                        ? "bg-blue-50/70 border-blue-500 shadow-xs"
-                        : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
-                        {unit.termName} · Unit {unit.sequenceOrder}
+      <div className="grid grid-cols-1 gap-4 xl:gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start">
+        <Panel title="Units" action={<span className="text-sm text-slate-600">{count(units.length, "unit")}</span>}>
+          <ul className="space-y-2.5">
+            {units.map((unit: any) => {
+              const isSelected = unit.id === selectedUnit?.id;
+              return (
+                <li key={unit.id} className={`rounded-xl border p-3.5 ${isSelected ? "border-tuklas-primary bg-[#F1F5FE]" : "border-[#D9E2F5] hover:bg-[#F8FAFF]"}`}>
+                  <button type="button" onClick={() => choose(unit.id)} aria-pressed={isSelected} className="block w-full text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tuklas-primary focus-visible:ring-offset-2">
+                    <span className="block text-[13px] font-semibold text-tuklas-primary">{unit.termName} · Unit {unit.sequenceOrder}</span>
+                    <span className="block mt-0.5 text-[15px] font-semibold text-tuklas-topbar leading-snug">{unit.title}</span>
+                  </button>
+                  <div className="mt-1.5 flex items-center justify-between gap-3">
+                    <span className="text-sm text-slate-600">{count(unit.lessons?.length || 0, "lesson")}</span>
+                    {termUnits(unit).length > 1 && (
+                      <span className="flex gap-1.5">
+                        <button type="button" aria-label={`Move ${unit.title} up`} title="Move up" disabled={!canMove(unit, -1)} onClick={() => moveUnit(unit, -1)} className={moveButton}><ArrowUp className="w-4 h-4" /></button>
+                        <button type="button" aria-label={`Move ${unit.title} down`} title="Move down" disabled={!canMove(unit, 1)} onClick={() => moveUnit(unit, 1)} className={moveButton}><ArrowDown className="w-4 h-4" /></button>
                       </span>
-                      <span className="text-[11px] text-slate-400">
-                        {unit.lessons?.length || 0} Lessons
-                      </span>
-                    </div>
-                    <h3 className="font-bold text-sm text-slate-900">{unit.title}</h3>
-                    <div className="flex gap-1 mt-2" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" aria-label={`Move ${unit.title} up`} disabled={!canMove(unit, -1)} onClick={() => moveUnit(unit, -1)} className="px-2 py-0.5 text-[10px] rounded border border-slate-200 text-slate-600 disabled:opacity-30">Move up</button>
-                      <button type="button" aria-label={`Move ${unit.title} down`} disabled={!canMove(unit, 1)} onClick={() => moveUnit(unit, 1)} className="px-2 py-0.5 text-[10px] rounded border border-slate-200 text-slate-600 disabled:opacity-30">Move down</button>
-                    </div>
-                    {moveError && selectedUnit?.id === unit.id && <p role="alert" className="text-[11px] text-red-700 mt-1">{moveError}</p>}
-                    <p className="text-xs text-slate-500 mt-1 line-clamp-2">{unit.description}</p>
+                    )}
                   </div>
-                );
-              })
-            )}
-            <AddUnitForm defaultTerm={Math.min(3, Math.max(1, terms.length + (terms.length < 3 ? 1 : 0)))} onCreated={(u: any) => fetchCurriculum(u?.id)} />
-          </div>
+                  {moveError && isSelected && <p role="alert" className="mt-1.5 text-sm text-[#B42318]">{moveError}</p>}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3"><AddUnitForm defaultTerm={Math.min(3, Math.max(1, terms.length + (terms.length < 3 ? 1 : 0)))} onCreated={(u: any) => fetchCurriculum(u?.id)} /></div>
+        </Panel>
 
-          {/* Right Column: Selected Unit Details & Lessons */}
-          <div className="lg:col-span-2 space-y-6">
-            {selectedUnit ? (
-              <>
-                {/* Unit Header Card */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                    <div className="min-w-0">
-                      <span className="text-xs font-semibold text-teal-700 uppercase tracking-wider">
-                        Active Unit Overview
-                      </span>
-                      <h2 className="text-xl font-bold text-slate-900 mt-1">
-                        {selectedUnit.title}
-                      </h2>
-                      <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                        {selectedUnit.description}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleNav(`/teacher/curriculum/${selectedUnit.id}`)}
-                        className="gap-1.5"
-                      >
-                        <Layers className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Manage Order & Prerequisites</span>
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => handleNav("/teacher/lessons/new")}
-                        className="gap-1.5"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add Lesson</span>
-                      </Button>
-                    </div>
-                  </div>
+        <div ref={details} className="space-y-4 xl:space-y-5 min-w-0 scroll-mt-24">
+          {selectedUnit ? (
+            <>
+              <Panel title={selectedUnit.title} action={<span className="text-sm text-slate-600 whitespace-nowrap max-sm:hidden">{selectedUnit.termName} · Unit {selectedUnit.sequenceOrder}</span>}>
+                {selectedUnit.description && <p className="text-[15px] text-slate-700 leading-relaxed">{selectedUnit.description}</p>}
+                <div className="mt-3.5 flex flex-wrap gap-2.5">
+                  <button type="button" onClick={() => handleNav("/teacher/lessons/new")} className={btnPrimary}><Plus className="w-4 h-4" />Add Lesson</button>
+                  <button type="button" onClick={() => handleNav(`/teacher/curriculum/${selectedUnit.id}`)} className={btnOutline}><Settings2 className="w-4 h-4" />Manage This Unit</button>
                 </div>
+              </Panel>
 
-                {/* Lessons In Unit */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-blue-600" />
-                      <span>Lessons in this Unit ({selectedUnit.lessons?.length || 0})</span>
-                    </h3>
-                  </div>
-
-                  {selectedUnit.lessons?.length === 0 ? (
-                    <p className="text-xs text-slate-500">No lessons created yet in this unit.</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {selectedUnit.lessons?.map((lesson: any) => (
-                        <div
-                          key={lesson.id}
-                          className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                        >
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-sm text-slate-900">{lesson.title}</span>
-                              <Badge
-                                variant={
-                                  lesson.status === "PUBLISHED"
-                                    ? "success"
-                                    : lesson.status === "APPROVED"
-                                    ? "info"
-                                    : lesson.status === "REVIEW"
-                                    ? "warning"
-                                    : "secondary"
-                                }
-                                className="text-[10px]"
-                              >
-                                {lesson.status}
-                              </Badge>
-                            </div>
-                            <p className="text-slate-500 text-xs mt-1">{lesson.description}</p>
-                            <div className="flex items-center gap-3 mt-2 text-[11px] text-slate-500">
-                              <span>⏱ {lesson.estimatedMinutes} mins</span>
-                              <span>•</span>
-                              <span>{lesson.learningObjectives?.length || 0} Objectives</span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleNav(`/teacher/lessons/${lesson.id}/edit`)}
-                            >
-                              Edit Studio
-                            </Button>
-                            {lesson.status === "PUBLISHED" && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => handleNav(`/student/lessons/${lesson.id}`)}
-                              >
-                                Student View
-                              </Button>
-                            )}
-                          </div>
+              <Panel icon={<BookOpen />} title={`Lessons in This Unit (${selectedUnit.lessons?.length || 0})`}>
+                {!selectedUnit.lessons?.length ? (
+                  <p className="text-sm text-slate-600">No lessons in this unit yet.</p>
+                ) : (
+                  <ul className="divide-y divide-[#E8EEFB]">
+                    {selectedUnit.lessons.map((lesson: any) => (
+                      <li key={lesson.id} className="flex flex-col md:flex-row md:items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-[15px] font-semibold text-tuklas-topbar leading-snug">{lesson.title}</h3>
+                          {lesson.description && <p className="mt-0.5 text-sm text-slate-700 line-clamp-2">{lesson.description}</p>}
+                          <p className="mt-0.5 text-sm text-slate-600">{lesson.estimatedMinutes} min • {count(lesson.learningObjectives?.length || 0, "objective")}</p>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Competencies & Associated Skills */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
-                  <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-4 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>Official MATATAG Competencies & Skills</span>
-                  </h3>
-
-                  <div className="space-y-4">
-                    {selectedUnit.competencies?.map((comp: any) => (
-                      <div key={comp.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Badge variant="outline" className="font-mono text-[10px] text-slate-700">
-                            {comp.code}
-                          </Badge>
+                        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+                          <StatusPill status={lesson.status} />
+                          <button type="button" onClick={() => handleNav(`/teacher/lessons/${lesson.id}/edit`)} aria-label={`Edit ${lesson.title}`} className={btnLink}>Edit</button>
+                          <button type="button" onClick={() => handleNav(`/teacher/lessons/${lesson.id}/preview`)} aria-label={`View ${lesson.title} as a learner`} className={btnLink}>View as Learner</button>
                         </div>
-                        <p className="text-xs font-medium text-slate-800 mb-3">{comp.statement}</p>
-
-                        <div className="space-y-1.5 pl-2 border-l-2 border-slate-200">
-                          <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
-                            Associated Skills:
-                          </span>
-                          {comp.skills?.map((skill: any) => (
-                            <div key={skill.id} className="flex items-center justify-between text-xs text-slate-700 py-1">
-                              <span>• {skill.title}</span>
-                              <span className="text-[11px] text-slate-400">Difficulty {skill.difficulty?.toFixed(1)}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                      </li>
                     ))}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-slate-500">Select a unit to view details.</p>
-            )}
-          </div>
+                  </ul>
+                )}
+              </Panel>
+
+              <Panel icon={<ListChecks />} title="Competencies and Skills">
+                {!selectedUnit.competencies?.length ? (
+                  <p className="text-sm text-slate-600">No competencies yet. Add them with "Manage This Unit".</p>
+                ) : (
+                  <ul className="space-y-3">
+                    {selectedUnit.competencies.map((comp: any) => (
+                      <li key={comp.id} className="rounded-xl border border-[#D9E2F5] bg-[#F8FAFF] p-4">
+                        <p className="text-[13px] font-semibold text-tuklas-primary">{comp.code}</p>
+                        <div className="mt-0.5 text-[15px] font-semibold text-tuklas-topbar leading-snug"><MathText content={comp.statement} /></div>
+                        {comp.skills?.length > 0 ? (
+                          <ul className="mt-2.5 divide-y divide-[#E8EEFB] border-t border-[#E8EEFB]">
+                            {comp.skills.map((skill: any) => (
+                              <li key={skill.id} className="flex items-baseline justify-between gap-4 py-2 text-sm text-slate-800"><span className="min-w-0">{skill.title}</span><span className="shrink-0 text-slate-600">Difficulty {skill.difficulty} of 5</span></li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="mt-2 text-sm text-slate-600">No skills yet.</p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+            </>
+          ) : (
+            <Panel><p className="text-sm text-slate-600">No units yet. Add the first one on this page.</p></Panel>
+          )}
         </div>
       </div>
-    </div>
+    </StaffPage>
   );
 }

@@ -11,7 +11,8 @@ The app sleeps after 15 minutes without visitors (Render free) and its database 
 
 ## The day before
 - [ ] Create the demo accounts now, not live: 1 teacher, 1 class, 3 students (note them on paper, not in chat). Sign in to each once.
-- [ ] Phase 51: sign in as the administrator and verify the demo teacher as a Mathematics teacher (Administrator page, tick the box when creating the account, or press "Verify as Mathematics teacher"). Without it the teacher can read but cannot create, import, edit, publish or add videos to lessons. Check that the teacher's lesson page shows no "Mathematics authorization required" notice.
+- [ ] Phase 51: sign in as the administrator and verify the demo teacher as a Mathematics teacher (Administrator page, tick the box when creating the account, or press "Verify for Mathematics"). Without it the teacher can read but cannot create, import, edit, publish or add videos to lessons. Check that the teacher's lesson page shows no "Mathematics authorization required" notice.
+- [ ] Phase 52: in the demo class, tab "RMA Phase 52 Results", enter sample BOSY RMA results (scores, classifications, one weak competency) so the RMA summary and a student's "Where you start" card have something to show. Say clearly that these are sample values, not real learners' results. If the deployed database was created before Phase 52, run the migrations first (`npm run db:migrate`, or redeploy: the start script applies them).
 - [ ] Teacher: have one lesson ready to open (for example Week 5, Day 1) and one practice set.
 - [ ] Student: finish one lesson and one practice set so the progress and analytics screens show data.
 - [ ] Charge laptop and phone. Install the laptop fallback: Node 22, Git, `git clone`, `git checkout` the branch you deploy, `npm ci --legacy-peer-deps`.
@@ -30,6 +31,7 @@ The app sleeps after 15 minutes without visitors (Render free) and its database 
 - [ ] Optional: switch Render back from Starter ($7) to free if you upgraded for the day.
 
 ## What to say honestly
+- "Phase 52" in the RMA titles is the number of the build step in this project. It is not a DepEd term.
 - Automated tests and browser checks passed; the app has **not** been used by real students or teachers.
 - This is a pilot demonstration on free hosting that sleeps when idle.
 - The built-in tutor (`AI_PROVIDER=local`) is rule-based; the Gemini tutor has not been evaluated live.

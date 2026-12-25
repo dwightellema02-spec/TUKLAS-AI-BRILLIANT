@@ -1,6 +1,7 @@
 import React from "react";
 import { QuestionType } from "@prisma/client";
 import { MathText } from "@/components/ui/MathText";
+import { questionDataOf } from "@/lib/practice/answer-text";
 import { MultipleChoiceQuestion } from "./MultipleChoiceQuestion";
 import { NumericInputQuestion } from "./NumericInputQuestion";
 import { TextInputQuestion } from "./TextInputQuestion";
@@ -8,6 +9,7 @@ import { TrueFalseQuestion } from "./TrueFalseQuestion";
 import { EquationQuestion } from "./EquationQuestion";
 import { MatchingQuestion } from "./MatchingQuestion";
 import { OrderingQuestion } from "./OrderingQuestion";
+import type { Verdict } from "./TypedAnswer";
 
 export interface QuestionRendererProps {
   question: {
@@ -19,125 +21,50 @@ export interface QuestionRendererProps {
   value: any;
   onChange: (val: any) => void;
   disabled?: boolean;
+  /** Set once the answer is checked, to color the learner's answer. */
+  verdict?: Verdict;
 }
 
-export function QuestionRenderer({
-  question,
-  value,
-  onChange,
-  disabled = false,
-}: QuestionRendererProps) {
-  let parsedData: any = {};
-  if (typeof question.questionData === "string") {
-    try {
-      parsedData = JSON.parse(question.questionData);
-    } catch {
-      parsedData = {};
-    }
-  } else if (question.questionData) {
-    parsedData = question.questionData;
-  }
+/** Learners get pairs and items already mixed by the server. In a teacher's preview the stored order is the answer, so it is turned around. */
+const mixed = <T,>(list: T[] = []) => [...list].reverse();
 
-  const renderInput = () => {
+/** A question and the input that fits its type. */
+export function QuestionRenderer({ question, value, onChange, disabled = false, verdict = null }: QuestionRendererProps) {
+  const data = questionDataOf(question);
+  const common = { onChange, disabled };
+
+  const input = () => {
     switch (question.type) {
-      case "MULTIPLE_CHOICE": {
-        const choices = parsedData.choices || [];
-        return (
-          <MultipleChoiceQuestion
-            choices={choices}
-            value={value || ""}
-            onChange={onChange}
-            disabled={disabled}
-          />
-        );
-      }
-
-      case "NUMERIC_INPUT": {
-        return (
-          <NumericInputQuestion
-            value={value ?? ""}
-            onChange={onChange}
-            disabled={disabled}
-          />
-        );
-      }
-
-      case "TEXT_INPUT": {
-        return (
-          <TextInputQuestion
-            value={value ?? ""}
-            onChange={onChange}
-            disabled={disabled}
-          />
-        );
-      }
-
-      case "TRUE_FALSE": {
-        return (
-          <TrueFalseQuestion
-            value={typeof value === "boolean" ? value : null}
-            onChange={onChange}
-            disabled={disabled}
-          />
-        );
-      }
-
-      case "EQUATION": {
-        return (
-          <EquationQuestion
-            value={value ?? ""}
-            onChange={onChange}
-            disabled={disabled}
-          />
-        );
-      }
-
-      case "MATCHING": {
-        const leftItems = parsedData.leftItems || (parsedData.matchingPairs ? parsedData.matchingPairs.map((p: any) => p.left) : []);
-        const rightOptions = parsedData.rightOptions || (parsedData.matchingPairs ? parsedData.matchingPairs.map((p: any) => p.right) : []);
+      case "MULTIPLE_CHOICE":
+        return <MultipleChoiceQuestion {...common} verdict={verdict} choices={data.choices || []} value={value || ""} />;
+      case "NUMERIC_INPUT":
+        return <NumericInputQuestion {...common} verdict={verdict} value={value ?? ""} />;
+      case "TRUE_FALSE":
+        return <TrueFalseQuestion {...common} verdict={verdict} value={typeof value === "boolean" ? value : null} />;
+      case "EQUATION":
+        return <EquationQuestion {...common} verdict={verdict} value={value ?? ""} variable={/(?:solve|find)[^$]*for\s+\$?([a-z])\$?/i.exec(question.prompt)?.[1]} />;
+      case "MATCHING":
         return (
           <MatchingQuestion
-            leftItems={leftItems}
-            rightOptions={rightOptions}
+            {...common}
+            leftItems={data.leftItems || (data.matchingPairs ?? []).map((p: any) => p.left)}
+            rightOptions={data.rightOptions || mixed(data.matchingPairs).map((p: any) => p.right)}
             value={value || {}}
-            onChange={onChange}
-            disabled={disabled}
           />
         );
-      }
-
       case "ORDERING": {
-        const items = parsedData.itemsToOrder || parsedData.orderingItems || [];
-        return (
-          <OrderingQuestion
-            items={items}
-            value={Array.isArray(value) ? value : items}
-            onChange={onChange}
-            disabled={disabled}
-          />
-        );
+        const items = data.itemsToOrder || mixed(data.orderingItems);
+        return <OrderingQuestion {...common} items={items} value={Array.isArray(value) ? value : items} />;
       }
-
-      default:
-        return (
-          <TextInputQuestion
-            value={value ?? ""}
-            onChange={onChange}
-            disabled={disabled}
-          />
-        );
+      default: // TEXT_INPUT and any later type
+        return <TextInputQuestion {...common} verdict={verdict} value={value ?? ""} />;
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Prompt Card */}
-      <div className="text-base sm:text-lg font-medium text-slate-900 leading-relaxed">
-        <MathText content={question.prompt} />
-      </div>
-
-      {/* Answer Input */}
-      <div>{renderInput()}</div>
+    <div className="space-y-4">
+      <div className="text-[17px] sm:text-lg"><MathText content={question.prompt} className="text-tuklas-topbar" /></div>
+      <div>{input()}</div>
     </div>
   );
 }

@@ -37,7 +37,7 @@ await page.getByRole("button", { name: "AI Tutor" }).first().click();
 await page.getByRole("heading", { name: "Tuklas AI Tutor" }).waitFor({ timeout: 20000 });
 await page.waitForFunction(() => document.querySelectorAll("[class*='rounded-bl']").length >= 1, null, { timeout: 20000 });
 
-const input = page.getByPlaceholder(/Ask a question/);
+const input = page.getByLabel("Message to the tutor");
 async function say(text) {
   const before = replies.length;
   await input.fill(text);

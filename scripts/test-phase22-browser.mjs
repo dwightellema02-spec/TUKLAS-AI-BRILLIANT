@@ -26,6 +26,14 @@ async function login(context, email) {
   if (!r.ok()) throw new Error("login failed " + email);
 }
 
+// Phase 51: a teacher changes lessons only after an administrator verified them for Mathematics
+const actx = await browser.newContext();
+await login(actx, "admin@tuklas.ai");
+const people = (await (await actx.request.get(base + "/api/admin/users")).json()).data;
+const demoTeacher = (Array.isArray(people) ? people : people.users).find((u) => u.email === "teacher@tuklas.ai");
+await actx.request.post(`${base}/api/admin/users/${demoTeacher.id}/subject-authorization`, { data: { subjectCode: "MATH" } });
+await actx.close();
+
 // --- Teacher
 const tctx = await browser.newContext();
 await login(tctx, "teacher@tuklas.ai");
@@ -78,8 +86,8 @@ await sp.goto(base + "/student/lessons/lsn_01");
 await sp.getByRole("button", { name: "AI Tutor" }).first().waitFor({ timeout: 20000 });
 await sp.getByRole("button", { name: "AI Tutor" }).first().click();
 await sp.getByRole("heading", { name: "Tuklas AI Tutor" }).waitFor({ timeout: 20000 });
-await sp.getByPlaceholder(/Ask a question/).fill("What does the worksheet say about adding integers with different signs?");
-await sp.getByPlaceholder(/Ask a question/).press("Enter");
+await sp.getByLabel("Message to the tutor").fill("What does the worksheet say about adding integers with different signs?");
+await sp.getByLabel("Message to the tutor").press("Enter");
 await sp.waitForFunction(() => document.querySelectorAll('[aria-label="Sources"]').length >= 1, null, { timeout: 25000 }).catch(() => {});
 const chips = sp.getByLabel("Sources");
 const visible = (await chips.count()) >= 1;

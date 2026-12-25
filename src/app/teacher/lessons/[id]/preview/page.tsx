@@ -1,25 +1,24 @@
 import React, { useState, useEffect } from "react";
+import { BookOpen, ChevronLeft, ChevronRight, Layers, Pencil } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import {
-  ArrowLeft,
-  Eye,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  List,
-  Layers,
-  Edit,
-} from "lucide-react";
 import { ContentBlockRenderer, LessonContentBlockData } from "@/components/lesson/ContentBlockRenderer";
+import { StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
+import { PageState } from "@/components/ui/PageState";
+import { Panel } from "@/components/ui/Panel";
+import { StatusPill } from "@/components/ui/StatusPill";
+import { btnOutline, btnPrimary } from "@/components/ui/styles";
 import { YouTubeVideo } from "@/components/video/YouTubeVideo";
+import { gradeChoiceAnswer } from "@/lib/lesson/block-grading";
+import { isQuestion, sectionType } from "@/lib/lessons/section-types";
 
 export interface TeacherLessonPreviewPageProps {
   lessonId: string;
   onNavigate?: (path: string) => void;
 }
 
+const CARD = "bg-white rounded-2xl border border-[#D9E2F5] shadow-card min-w-0";
+
+/** A lesson the way learners see it, for its teacher. It opens for drafts too, no lesson is locked, and nothing is recorded. */
 export default function TeacherLessonPreviewPage({
   lessonId,
   onNavigate,
@@ -30,7 +29,7 @@ export default function TeacherLessonPreviewPage({
   const [error, setError] = useState<string | null>(null);
   const [activeSectionIndex, setActiveSectionIndex] = useState(0);
   const [viewMode, setViewMode] = useState<"step" | "scroll">("step");
-  const [showOutline, setShowOutline] = useState(false);
+  const [attempts, setAttempts] = useState<Record<string, { answer: string; isCorrect: boolean; feedback?: string }>>({});
 
   const handleNav = (path: string) => {
     if (onNavigate) onNavigate(path);
@@ -44,12 +43,12 @@ export default function TeacherLessonPreviewPage({
         const res = await fetch(`/api/lessons/${lessonId}`);
         const data = await res.json();
         if (!res.ok) {
-          setError(data.error || "Failed to load lesson for preview.");
+          setError(data.error || "The lesson could not be opened.");
         } else {
           setLesson(data.data);
         }
       } catch {
-        setError("Network error loading preview.");
+        setError("The lesson could not be opened. Check the internet connection, then try again.");
       } finally {
         setLoading(false);
       }
@@ -57,250 +56,101 @@ export default function TeacherLessonPreviewPage({
     fetchLesson();
   }, [lessonId]);
 
-  if (loading) {
-    return (
-      <div className="py-20 text-center text-xs text-slate-400">
-        Loading lesson preview...
-      </div>
-    );
-  }
-
-  if (error || !lesson) {
-    return (
-      <div className="py-16 max-w-md mx-auto px-4 text-center">
-        <h1 className="text-xl font-bold text-slate-900 mb-2">Lesson Not Found</h1>
-        <p className="text-xs text-slate-500 mb-6">{error}</p>
-        <Button variant="primary" onClick={() => handleNav(`/teacher/lessons/${lessonId}/edit`)}>
-          Back to Editor
-        </Button>
-      </div>
-    );
-  }
+  if (loading) return <PageState loading title="Opening the lesson…" />;
+  if (error || !lesson) return <PageState icon={<BookOpen />} title="Lesson not found" text={error ?? undefined} action={<button type="button" onClick={() => handleNav("/teacher/lessons")} className={btnPrimary}>Go to Lessons</button>} />;
 
   const blocks: LessonContentBlockData[] = lesson.contentBlocks || [];
-  const currentBlock = blocks[activeSectionIndex];
   const totalBlocks = blocks.length;
+  const currentBlock = blocks[activeSectionIndex];
+  const mine = user?.role === "ADMIN" || !lesson.authorId || lesson.authorId === user?.id;
+  const attachedVideo = lesson.resources?.find((r: any) => r.type === "YOUTUBE") || (lesson.videoUrl ? { youtubeId: lesson.videoUrl, title: lesson.title, url: lesson.videoUrl } : null);
+  const quizNumbers = new Map(blocks.filter((b) => isQuestion(b.type)).map((b, i) => [b.id, i + 1]));
+
+  const goTo = (index: number) => {
+    setActiveSectionIndex(index);
+    if (viewMode === "scroll") document.getElementById(`section-${index}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  /** Checks an answer with the same rules as the server does for learners, but keeps it on this page only. */
+  const checkAnswer = async (block: LessonContentBlockData, answer: string) => {
+    const graded = gradeChoiceAnswer(block, answer);
+    if (graded.ok === false) throw new Error(graded.error);
+    setAttempts((cur) => ({ ...cur, [block.id]: { answer, isCorrect: graded.isCorrect, feedback: graded.feedback } }));
+    return graded;
+  };
+  const card = (block: LessonContentBlockData, index: number, buttons?: React.ReactNode) => (
+    <section key={block.id || index} id={`section-${index}`} aria-label={`Section ${index + 1} of ${totalBlocks}`} className={`${CARD} scroll-mt-24`}>
+      <p className="px-4 sm:px-6 py-3 border-b border-[#E8EEFB] text-[15px] font-semibold text-slate-600">Section {index + 1} of {totalBlocks}: {sectionType(block.type).name}</p>
+      <div className="p-4 sm:p-6">
+        <ContentBlockRenderer block={block} quizNumber={quizNumbers.get(block.id)} previousAttempt={attempts[block.id]} onSubmitAnswer={(_, answer) => checkAnswer(block, answer)} onNavigate={handleNav} />
+      </div>
+      {buttons}
+    </section>
+  );
+  const viewButton = (mode: "step" | "scroll", label: string) => (
+    <button type="button" onClick={() => setViewMode(mode)} aria-pressed={viewMode === mode} className={`h-8 px-3 rounded-md text-sm font-semibold whitespace-nowrap ${viewMode === mode ? "bg-white text-tuklas-primary shadow-sm" : "text-slate-600 hover:text-tuklas-topbar"}`}>{label}</button>
+  );
 
   return (
-    <div className="min-h-[calc(100vh-140px)] bg-slate-50 flex flex-col">
-      {/* Teacher Preview Notification Bar */}
-      <div className="bg-amber-500 text-slate-950 px-4 py-2 text-xs font-semibold flex items-center justify-between shadow-2xs">
-        <div className="max-w-5xl mx-auto w-full flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Eye className="w-4 h-4 shrink-0" />
-            <span>
-              Teacher Preview Mode: Student progress and checkpoint attempts are not recorded.
-            </span>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handleNav(`/teacher/lessons/${lessonId}/edit`)}
-            className="text-xs py-0.5 px-2.5 h-7 bg-white/90 text-slate-900 border-amber-600 hover:bg-white"
-          >
-            <Edit className="w-3 h-3 mr-1" />
-            <span>Return to Editor</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Sticky Navigation Subheader */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 shadow-2xs">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => handleNav(`/teacher/lessons/${lessonId}/edit`)}
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
-              title="Return to Studio Editor"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700 block truncate">
-                Previewing Lesson
-              </span>
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                {lesson.title}
-              </h1>
+    <StaffPage>
+      <StaffHead
+        crumbs={[{ label: "Dashboard", path: "/teacher" }, { label: "Lessons", path: "/teacher/lessons" }, { label: "View as Learner" }]}
+        onNavigate={handleNav}
+        title={lesson.title}
+        beside={<StatusPill status={lesson.status} />}
+        text="This is what learners see. You can answer the questions here to test them. Your answers are not saved."
+        actions={
+          <>
+            <div role="group" aria-label="How to show the lesson" className="flex p-1 rounded-lg bg-[#DFE7FA]">
+              {viewButton("step", "Step-by-Step")}
+              {viewButton("scroll", "Full View")}
             </div>
-          </div>
+            {mine && <button type="button" onClick={() => handleNav(`/teacher/lessons/${lessonId}/edit`)} className={btnOutline}><Pencil className="w-4 h-4" /><span>Edit<span className="max-sm:sr-only"> Lesson</span></span></button>}
+          </>
+        }
+      />
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:flex items-center p-1 bg-slate-100 rounded-lg text-xs">
-              <button
-                type="button"
-                onClick={() => setViewMode("step")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  viewMode === "step" ? "bg-white text-slate-900 shadow-2xs font-semibold" : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                Step-by-Step
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("scroll")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                  viewMode === "scroll" ? "bg-white text-slate-900 shadow-2xs font-semibold" : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                Full Scroll
-              </button>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowOutline(!showOutline)}
-              className="text-xs gap-1.5"
-            >
-              <List className="w-3.5 h-3.5" />
-              <span>Sections ({totalBlocks})</span>
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Preview Stage */}
-      <div className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col md:flex-row gap-8">
-        <main className="flex-1 min-w-0">
-          {/* Attached Mathisipan Video Preview */}
-          {(() => {
-            const attachedVideo = lesson?.resources?.find((r: any) => r.type === "YOUTUBE") || (lesson?.videoUrl ? { youtubeId: lesson.videoUrl, title: lesson.title, url: lesson.videoUrl } : null);
-            if (!attachedVideo) return null;
-            return (
-              <div className="mb-6">
-                <YouTubeVideo
-                  videoId={attachedVideo.youtubeId}
-                  url={attachedVideo.url}
-                  title={attachedVideo.title || `${lesson.title} - Mathisipan Concept Video`}
-                  description={attachedVideo.notes}
-                />
-              </div>
-            );
-          })()}
-
-          {viewMode === "step" ? (
-            <div className="space-y-6">
-              {currentBlock ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-10 shadow-xs space-y-6">
-                  <div className="flex items-center justify-between pb-4 border-b border-slate-100 text-xs text-slate-400">
-                    <span className="font-semibold uppercase tracking-wider text-[11px] text-teal-800">
-                      Section {activeSectionIndex + 1} of {totalBlocks} • {currentBlock.type}
-                    </span>
-                    <Badge variant="outline" className="text-[10px]">
-                      Student Preview
-                    </Badge>
-                  </div>
-
-                  <div className="pt-2">
-                    <ContentBlockRenderer
-                      block={currentBlock}
-                      readOnly={false}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 text-xs text-slate-400">
-                  No sections in this lesson yet. Add sections in the Teacher Content Studio.
-                </div>
-              )}
-
-              {/* Prev / Next Bottom Controls */}
-              <div className="flex items-center justify-between gap-3 pt-2">
-                <Button
-                  variant="outline"
-                  disabled={activeSectionIndex === 0}
-                  onClick={() => setActiveSectionIndex(activeSectionIndex - 1)}
-                  className="gap-2 min-h-[44px] px-5"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>Previous</span>
-                </Button>
-
-                <Button
-                  variant="primary"
-                  disabled={activeSectionIndex === totalBlocks - 1}
-                  onClick={() => setActiveSectionIndex(activeSectionIndex + 1)}
-                  className="gap-2 min-h-[44px] px-6"
-                >
-                  <span>Next Section</span>
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
+      <div className="mt-4 xl:mt-5 grid grid-cols-1 gap-4 xl:gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start">
+        <div className="space-y-4 xl:space-y-5 min-w-0">
+          {!currentBlock ? (
+            <p className={`${CARD} px-4 py-12 text-center text-[15px] text-slate-600`}>This lesson has no sections yet.</p>
+          ) : viewMode === "scroll" ? (
+            blocks.map((block, index) => card(block, index))
           ) : (
-            <div className="space-y-8">
-              {blocks.map((block, idx) => (
-                <div
-                  key={block.id || idx}
-                  className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-10 shadow-xs space-y-4"
-                >
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 text-xs text-slate-400">
-                    <span className="font-semibold uppercase tracking-wider text-[11px] text-teal-800">
-                      Section {idx + 1} • {block.type}
-                    </span>
-                  </div>
-                  <ContentBlockRenderer block={block} readOnly={false} />
-                </div>
-              ))}
-            </div>
+            card(
+              currentBlock,
+              activeSectionIndex,
+              <div className="border-t border-[#E8EEFB] px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+                <button type="button" disabled={activeSectionIndex === 0} onClick={() => goTo(activeSectionIndex - 1)} className={btnOutline}><ChevronLeft className="w-4 h-4" />Previous</button>
+                <button type="button" disabled={activeSectionIndex === totalBlocks - 1} onClick={() => goTo(activeSectionIndex + 1)} className={btnPrimary}>Next Section<ChevronRight className="w-4 h-4" /></button>
+              </div>
+            )
           )}
-        </main>
+        </div>
 
-        {/* Outline Sidebar */}
-        <aside
-          className={`md:w-72 shrink-0 ${
-            showOutline
-              ? "fixed inset-y-0 right-0 z-40 w-80 bg-white p-6 shadow-2xl overflow-y-auto block"
-              : "hidden md:block"
-          }`}
-        >
-          <div className="sticky top-20 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Layers className="w-4 h-4 text-blue-600" />
-                <span>Lesson Sections</span>
-              </h2>
-              {showOutline && (
-                <button
-                  type="button"
-                  onClick={() => setShowOutline(false)}
-                  className="md:hidden text-slate-400 hover:text-slate-700 text-lg font-bold"
-                >
-                  ×
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-1.5 max-h-[60vh] overflow-y-auto pr-1">
-              {blocks.map((block, idx) => (
-                <button
-                  key={block.id || idx}
-                  type="button"
-                  onClick={() => {
-                    setActiveSectionIndex(idx);
-                    setShowOutline(false);
-                  }}
-                  className={`w-full text-left p-2.5 rounded-xl border text-xs transition-all flex items-center justify-between gap-2 ${
-                    activeSectionIndex === idx
-                      ? "bg-blue-50/80 border-blue-400 font-bold text-blue-950 shadow-2xs"
-                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  <div className="flex items-center gap-2 truncate">
-                    <span className="w-5 h-5 rounded-md bg-slate-200 text-slate-700 font-bold text-[10px] flex items-center justify-center shrink-0">
-                      {idx + 1}
-                    </span>
-                    <span className="truncate">{block.title || `${block.type} section`}</span>
-                  </div>
-                  <span className="text-[10px] text-slate-400 uppercase">{block.type}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </aside>
+        <div className="space-y-4 xl:space-y-5 min-w-0">
+          {attachedVideo && (
+            <YouTubeVideo videoId={attachedVideo.youtubeId} url={attachedVideo.url} title={attachedVideo.title || lesson.title} heading="Lesson Video" description={attachedVideo.notes} />
+          )}
+          {totalBlocks > 0 && (
+            <Panel icon={<Layers />} title={`Lesson Sections (${totalBlocks})`}>
+              <ol className="-mx-1.5 space-y-0.5">
+                {blocks.map((block, index) => {
+                  const active = viewMode === "step" && index === activeSectionIndex;
+                  return (
+                    <li key={block.id || index}>
+                      <button type="button" onClick={() => goTo(index)} aria-current={active ? "step" : undefined} className={`w-full flex items-center gap-3 rounded-xl border px-2.5 py-2 text-left ${active ? "bg-[#EAF1FE] border-[#A9C3F7]" : "border-transparent hover:bg-[#F5F8FF]"}`}>
+                        <span aria-hidden="true" className={`w-7 h-7 rounded-full text-[13px] font-bold flex items-center justify-center shrink-0 ${active ? "bg-tuklas-primary text-white" : "bg-[#E7EEFD] text-tuklas-primary"}`}>{index + 1}</span>
+                        <span className="min-w-0"><span className="block text-sm font-semibold text-tuklas-topbar leading-snug">{block.title || sectionType(block.type).name}</span>{block.title && <span className="block text-[13px] text-slate-600">{sectionType(block.type).name}</span>}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </Panel>
+          )}
+        </div>
       </div>
-    </div>
+    </StaffPage>
   );
 }

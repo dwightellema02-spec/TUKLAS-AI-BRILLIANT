@@ -1,115 +1,133 @@
-import React, { useEffect, useState } from "react";
-import { authFetch } from "@/lib/auth/auth-context";
-import { Button } from "@/components/ui/Button";
+import React from "react";
+import { BookOpen, ClipboardList, Target, Users } from "lucide-react";
+import { Panel, PanelLink } from "@/components/ui/Panel";
+import { StudentAssessmentsCard } from "@/components/assessment/StudentAssessmentsCard";
+import { dueText } from "@/lib/dashboard/day-streak";
+import { AssignmentItem, useStudentClasses } from "@/lib/classroom/use-student-classes";
 
-interface ClassItem { id: string; name: string; teacherName?: string }
-interface AssignmentItem {
-  id: string; title: string; description: string | null; classroomName: string;
-  lessonId: string | null; lessonTitle: string | null; practiceSetId?: string | null; dueDate: string | null; state: string;
-}
-
-const STATE_TEXT: Record<string, string> = {
-  NOT_STARTED: "Not started", IN_PROGRESS: "In progress", COMPLETED: "Completed", NOT_TRACKED: "",
+const STATE: Record<string, { text: string; cls: string }> = {
+  NOT_STARTED: { text: "Not started", cls: "bg-slate-100 text-slate-600" },
+  IN_PROGRESS: { text: "In progress", cls: "bg-[#FEF3C7] text-[#B45309]" },
+  COMPLETED: { text: "Completed", cls: "bg-[#DCFCE7] text-[#15803D]" },
 };
 
-export function StudentClassesCard({ onOpenLesson, onOpenPractice }: { onOpenLesson?: (lessonId: string) => void; onOpenPractice?: (practiceSetId: string) => void }) {
-  const [classes, setClasses] = useState<ClassItem[]>([]);
-  const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+type ClassesState = ReturnType<typeof useStudentClasses>;
 
-  const load = async () => {
-    try {
-      const [c, a] = await Promise.all([authFetch("/api/student/classes"), authFetch("/api/student/assignments")]);
-      if (c.ok) setClasses((await c.json()).data || []);
-      if (a.ok) setAssignments((await a.json()).data || []);
-    } catch {
-      /* leave the card empty if the network is down */
-    }
-  };
-
-  useEffect(() => { load(); }, []);
-
-  const join = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await authFetch("/api/student/classes/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Could not join the class");
-      setMessage({ ok: true, text: `You joined ${json.data.name}.` });
-      setCode("");
-      await load();
-    } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : "Could not join the class" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const leave = async (c: ClassItem) => {
-    if (!window.confirm(`Leave ${c.name}?`)) return;
-    const res = await authFetch(`/api/student/classes/${c.id}`, { method: "DELETE" });
-    if (res.ok) await load();
-  };
-
+export function AssignmentList({ assignments, onOpenLesson, onOpenPractice, limit }: { assignments: AssignmentItem[]; onOpenLesson?: (id: string) => void; onOpenPractice?: (id: string) => void; limit?: number }) {
+  if (assignments.length === 0) return <p className="text-sm text-slate-500">No assignments right now.</p>;
+  const link = "h-9 px-3.5 rounded-lg border border-[#B9CBF3] text-tuklas-primary bg-white text-[13px] font-semibold hover:bg-blue-50 whitespace-nowrap";
   return (
-    <section data-testid="student-classes" className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs mb-8 space-y-5">
-      <h2 className="text-base font-black text-slate-900">My classes</h2>
-      <form onSubmit={join} className="flex flex-col sm:flex-row gap-2 sm:items-end">
-        <div className="flex-1">
-          <label htmlFor="join-code-input" className="text-xs font-bold text-slate-700 block mb-1">Join a class with a code from your teacher</label>
-          <input id="join-code-input" value={code} onChange={(e) => setCode(e.target.value)} maxLength={12} autoComplete="off" placeholder="e.g. K7M2QX" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-mono uppercase tracking-widest" />
-        </div>
-        <Button type="submit" variant="primary" size="sm" disabled={busy || !code.trim()} className="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs">
-          {busy ? "Joining..." : "Join class"}
-        </Button>
+    <ul data-testid="student-assignments" className="space-y-2">
+      {(limit ? assignments.slice(0, limit) : assignments).map((a) => (
+        <li key={a.id} className="rounded-xl border border-[#D9E2F5] px-3.5 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <ClipboardList aria-hidden="true" className="w-6 h-6 text-tuklas-primary shrink-0" />
+          <div className="min-w-0 flex-1 basis-40">
+            <p className="text-sm font-semibold text-tuklas-topbar leading-snug">{a.title}</p>
+            <p className="text-xs text-slate-600 mt-0.5">
+              {[a.classroomName, a.lessonTitle, dueText(a.dueDate)].filter(Boolean).join(" • ")}
+              {STATE[a.state] && <span className={`ml-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATE[a.state].cls}`}>{STATE[a.state].text}</span>}
+            </p>
+          </div>
+          <div className="flex gap-2 shrink-0">
+            {a.lessonId && onOpenLesson ? (
+              <button type="button" onClick={() => onOpenLesson(a.lessonId!)} className={link}><BookOpen aria-hidden="true" className="inline w-4 h-4 mr-1.5 -mt-0.5" />Open lesson</button>
+            ) : null}
+            {a.practiceSetId && onOpenPractice ? (
+              <button type="button" data-testid="open-practice-assignment" onClick={() => onOpenPractice(a.practiceSetId!)} className={link}><Target aria-hidden="true" className="inline w-4 h-4 mr-1.5 -mt-0.5" />Start practice</button>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Class code box. The code comes from the teacher. */
+export function JoinClassForm({ state }: { state: ClassesState }) {
+  const { code, setCode, busy, message, join } = state;
+  return (
+    <div className="min-w-0">
+      <form onSubmit={join} className="flex gap-2">
+        <input
+          id="join-code-input"
+          aria-label="Join a class: 6-character code from your teacher"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          maxLength={12}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder="Enter 6-character code"
+          className="flex-1 min-w-0 h-11 rounded-lg border border-[#C6D3EF] bg-white px-3 text-[15px] uppercase tracking-wide placeholder:text-sm placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500 focus:outline-none focus:border-tuklas-primary focus:ring-2 focus:ring-blue-200"
+        />
+        <button type="submit" aria-label="Join class" disabled={busy || !code.trim()} className="h-11 px-4 @[430px]:px-5 rounded-lg bg-tuklas-primary lg:bg-tuklas-navy-btn hover:bg-tuklas-topbar text-white text-[15px] font-semibold shrink-0 disabled:cursor-not-allowed disabled:bg-[#5B6B92]">
+          {busy ? "Joining…" : "Join"}
+        </button>
       </form>
-      {message && <p role="status" className={`text-xs ${message.ok ? "text-emerald-700" : "text-red-600"}`}>{message.text}</p>}
+      {message && <p role="status" className={`mt-2 text-sm ${message.ok ? "text-[#166534]" : "text-red-700"}`}>{message.text}</p>}
+    </div>
+  );
+}
 
-      {classes.length === 0 ? (
-        <p className="text-xs text-slate-500">You are not in a class yet.</p>
-      ) : (
-        <ul className="space-y-2">
-          {classes.map((c) => (
-            <li key={c.id} className="flex items-center justify-between text-xs border border-slate-100 rounded-xl px-3 py-2">
-              <span><b className="text-slate-900">{c.name}</b>{c.teacherName ? <span className="text-slate-500"> · {c.teacherName}</span> : null}</span>
-              <button type="button" onClick={() => leave(c)} className="text-slate-500 hover:text-red-600">Leave</button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div>
-        <h3 className="text-sm font-bold text-slate-900 mb-2">Assignments</h3>
-        {assignments.length === 0 ? (
-          <p className="text-xs text-slate-500">No assignments right now.</p>
-        ) : (
-          <ul data-testid="student-assignments" className="space-y-2">
-            {assignments.map((a) => (
-              <li key={a.id} className="text-xs border border-slate-100 rounded-xl px-3 py-2 flex items-center justify-between gap-3">
-                <span>
-                  <b className="text-slate-900">{a.title}</b>
-                  <span className="text-slate-500"> · {a.classroomName}{a.lessonTitle ? ` · ${a.lessonTitle}` : ""}{a.dueDate ? ` · due ${new Date(a.dueDate).toLocaleDateString()}` : ""}</span>
-                  {STATE_TEXT[a.state] ? <span className="text-slate-500"> · {STATE_TEXT[a.state]}</span> : null}
-                </span>
-                {a.lessonId && onOpenLesson ? (
-                  <button type="button" onClick={() => onOpenLesson(a.lessonId!)} className="text-teal-700 font-bold hover:underline shrink-0">Open lesson</button>
-                ) : null}
-                {a.practiceSetId && onOpenPractice ? (
-                  <button type="button" data-testid="open-practice-assignment" onClick={() => onOpenPractice(a.practiceSetId!)} className="text-teal-700 font-bold hover:underline shrink-0">Start practice</button>
-                ) : null}
-              </li>
+/**
+ * Dashboard cards "My Classes & Assignments" and "Join a Class". On a phone they are drawn as one card; on a computer they
+ * are two cards in different places of the dashboard grid, which is why the wrapper itself has no box.
+ */
+export function StudentClassesCard({
+  onOpenLesson,
+  onOpenPractice,
+  onOpenAssessments,
+  onViewAll,
+  classesClassName = "",
+  joinClassName = "",
+}: {
+  onOpenLesson?: (lessonId: string) => void;
+  onOpenPractice?: (practiceSetId: string) => void;
+  onOpenAssessments: () => void;
+  onViewAll: () => void;
+  /** Grid placement of the two cards. */
+  classesClassName?: string;
+  joinClassName?: string;
+}) {
+  const state = useStudentClasses();
+  const { classes, assignments, loaded } = state;
+  return (
+    <div data-testid="student-classes" className="contents">
+      <Panel
+        id="my-classes"
+        icon={<Users />}
+        title={<>My Classes <span className="whitespace-nowrap">&amp; Assignments</span></>}
+        action={classes.length > 0 ? <PanelLink onClick={onViewAll}>View All</PanelLink> : undefined}
+        className={`max-md:rounded-b-none max-md:border-b-0 max-md:shadow-none ${classesClassName}`}
+        bodyClassName="space-y-2.5"
+      >
+        {classes.length > 0 ? (
+          <ul className="flex flex-wrap gap-1.5" aria-label="My classes">
+            {classes.map((c) => (
+              <li key={c.id} className="rounded-full bg-[#E7EDFB] text-tuklas-topbar text-xs font-medium px-3 py-1" title={c.teacherName ? `Teacher: ${c.teacherName}` : undefined}>Class: {c.name}</li>
             ))}
           </ul>
+        ) : (
+          loaded && <p className="text-sm text-slate-500">You are not in a class yet. Ask your teacher for a class code.</p>
         )}
-      </div>
-    </section>
+        <StudentAssessmentsCard onOpen={onOpenAssessments} />
+        {(classes.length > 0 || assignments.length > 0) && <AssignmentList assignments={assignments} onOpenLesson={onOpenLesson} onOpenPractice={onOpenPractice} limit={4} />}
+        {assignments.length > 4 && <PanelLink onClick={onViewAll}>{assignments.length - 4} more</PanelLink>}
+      </Panel>
+
+      <section aria-labelledby="join-a-class" className={`@container bg-white rounded-2xl border border-[#D9E2F5] shadow-card px-4 sm:px-5 pt-4 flex flex-col min-w-0 overflow-hidden max-md:rounded-t-none max-md:border-t-0 max-md:-mt-4 max-md:pt-0 max-md:pb-4 ${joinClassName}`}>
+        <h2 id="join-a-class" className="flex items-center gap-2.5 text-[15px] md:text-lg font-semibold md:font-bold text-tuklas-topbar">
+          <Users aria-hidden="true" className="hidden md:block w-[22px] h-[22px]" />
+          Join a Class
+        </h2>
+        <div className="flex-1 flex items-end gap-4 mt-1.5 md:mt-2">
+          <img src="/images/join-class-illustration.png" alt="" aria-hidden="true" className="hidden md:@[350px]:block w-[100px] @[430px]:w-[146px] h-auto shrink-0 object-contain" />
+          <div className="flex-1 min-w-0 self-center md:pb-4 space-y-2">
+            <p className="hidden md:block text-[13px] text-slate-600 leading-snug">Enter your class code to access assignments.</p>
+            <JoinClassForm state={state} />
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

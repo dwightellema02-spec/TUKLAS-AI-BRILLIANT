@@ -52,6 +52,7 @@ const tctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }
 await tctx.addCookies([{ name: "tuklas_session", value: T, url: base }]);
 const tp = await tctx.newPage(); watch(tp, "teacher");
 await tp.goto(`${base}/teacher/classes/${cls.id}`); await tp.waitForTimeout(2500);
+await tp.getByRole("tab", { name: "Lesson Access" }).click(); await tp.waitForTimeout(500);
 const panel = tp.getByTestId("lesson-access");
 check(await panel.count() === 1 && /Lesson access/.test(await panel.innerText()), "The class screen has a Lesson access panel");
 const row = panel.locator("li", { hasText: `BL two ${run}` });

@@ -75,6 +75,19 @@ export interface LearningPathEvidence {
   nextRecommendedLessonId?: string | null;
 }
 
+/**
+ * Phase 52: the learner's Rapid Mathematics Assessment starting point (from the class teacher's record of the official result).
+ * Used only while there is not yet enough practice evidence; never shown to the learner as a classification.
+ */
+export interface RmaEvidence {
+  period: "BOSY" | "EOSY";
+  tier: "NEEDS_SUPPORT" | "DEVELOPING" | "ON_TRACK" | null;
+  basis: "CLASSIFICATION" | "SCORE" | null;
+  startDifficulty: QuestionDifficulty | null;
+  /** the current skill belongs to a competency the class's RMA results showed as weak */
+  skillInFocus: boolean;
+}
+
 /** Complete Aggregated Evidence Snapshot passed to Decision Rules */
 export interface AdaptiveEvidenceBundle {
   studentId: string;
@@ -84,6 +97,8 @@ export interface AdaptiveEvidenceBundle {
   skill: SkillEvidence;
   mistake: MistakeEvidence;
   learningPath: LearningPathEvidence;
+  /** Phase 52: present when the learner has a usable RMA record in an active class */
+  rma?: RmaEvidence;
   collectedAt: Date;
 }
 

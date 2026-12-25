@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useAuth } from "@/lib/auth/auth-context";
+import { btnOutline, btnPrimary } from "@/components/ui/styles";
 import { PrivacyNoticeView } from "./PrivacyNoticeView";
 
 /**
@@ -19,16 +20,16 @@ export function PrivacyGate() {
   };
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="privacy-gate-title" data-testid="privacy-gate" className="fixed inset-0 z-[100] bg-slate-900/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white w-full sm:max-w-2xl max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl shadow-xl">
-        <div className="p-5 border-b border-slate-100">
-          <h2 id="privacy-gate-title" className="text-lg font-black text-slate-900">Before you start: how your information is used</h2>
-          <p className="text-xs text-slate-500 mt-1">Please read this and accept it to continue.</p>
+      <div className="bg-white w-full sm:max-w-2xl max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl shadow-2xl">
+        <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-[#E8EEFB]">
+          <h2 id="privacy-gate-title" className="text-lg font-bold text-tuklas-topbar leading-snug">Before you start: how your information is used</h2>
+          <p className="text-sm text-slate-600 mt-1">Please read this and accept it to continue.</p>
         </div>
-        <div className="p-5 overflow-y-auto"><PrivacyNoticeView compact /></div>
-        <div className="p-5 border-t border-slate-100 flex flex-col sm:flex-row gap-2 sm:justify-end">
-          {error && <p role="alert" className="text-xs text-red-700 sm:mr-auto self-center">{error}</p>}
-          <button type="button" onClick={logout} className="px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-600">Sign out</button>
-          <button type="button" onClick={accept} disabled={busy} className="px-4 py-2 rounded-xl bg-teal-600 text-white text-sm font-semibold disabled:opacity-50">{busy ? "Saving..." : "I have read this and accept"}</button>
+        <div className="px-5 sm:px-6 py-5 overflow-y-auto"><PrivacyNoticeView compact /></div>
+        <div className="px-5 sm:px-6 py-4 border-t border-[#E8EEFB] flex flex-col sm:flex-row gap-2.5 sm:justify-end">
+          {error && <p role="alert" className="text-sm text-[#B42318] sm:mr-auto self-center">{error}</p>}
+          <button type="button" onClick={logout} className={btnOutline}>Sign out</button>
+          <button type="button" onClick={accept} disabled={busy} className={btnPrimary}>{busy ? "Saving…" : "I have read this and accept"}</button>
         </div>
       </div>
     </div>

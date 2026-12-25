@@ -40,14 +40,16 @@ const shot = async (p, name) => { if (shots) await p.screenshot({ path: `${shots
 const run = crypto.randomBytes(3).toString("hex");
 const T_EMAIL = `journey.teacher.${run}@example.edu`, S_EMAIL = `journey.student.${run}@example.edu`, PASS = "Sturdy-Pass1";
 
+// The sign-in form is a card on the home page (it used to be a pop-up there).
 async function signIn(page, email, password, { register = false, name = "" } = {}) {
-  await page.getByRole("button", { name: /Sign In/ }).first().click();
-  await page.getByRole("dialog").waitFor();
-  if (register) { await page.getByRole("button", { name: /Register here/ }).click(); await page.getByPlaceholder("e.g. Maria Cruz").fill(name); await page.getByTestId("accept-privacy").check(); }
-  await page.getByPlaceholder("name@school.edu.ph").fill(email);
-  await page.locator("input[type=password]").fill(password);
-  await page.getByRole("dialog").getByRole("button", { name: register ? "Create Account" : "Sign In", exact: true }).click();
-  await page.getByRole("dialog").waitFor({ state: "detached", timeout: 15000 });
+  const card = page.getByTestId("inline-auth");
+  await card.waitFor();
+  if (register) { await card.getByRole("tab", { name: /Register/ }).click(); await card.getByPlaceholder("e.g. Maria Cruz").fill(name); await card.getByTestId("accept-privacy").check(); }
+  await card.getByPlaceholder("name@school.edu.ph").fill(email);
+  await card.locator("input[type=password]").fill(password);
+  // Signing in loads the page again. Leaving before that load is done would cancel it, so the test waits for it.
+  await Promise.all([page.waitForEvent("load", { timeout: 20000 }), card.locator("button[type=submit]").first().click()]);
+  await card.waitFor({ state: "detached", timeout: 15000 });
 }
 
 // -------- 0. the admin makes the teacher (production practice), and the teacher's questions
@@ -83,7 +85,8 @@ await q({ type: "NUMERIC_INPUT", prompt: `Compute $5 - 9$ [${run}]`, questionDat
 await q({ type: "MULTIPLE_CHOICE", prompt: `The opposite of $-6$ is… [${run}]`, questionData: { choices: [{ id: "a", text: "$6$" }, { id: "b", text: "$-6$" }], correctAnswer: "a" } });
 
 // -------- 2. TEACHER: pre-test through the screens
-await tp.goto(base + "/teacher/assessments");
+const openBank = async () => { await tp.goto(base + "/teacher/assessments"); await tp.getByRole("tab", { name: /Builder & Bank/ }).click(); };
+await openBank();
 async function makeAssessment(title, kind) {
   await tp.getByTestId("new-assessment").click();
   await tp.getByTestId("asm-title").fill(title);
@@ -152,7 +155,7 @@ check(/\/student\/lessons\//.test(sp.url()), `a lesson opens (${new URL(sp.url()
 await sp.getByRole("button", { name: "AI Tutor" }).first().click();
 await sp.getByRole("heading", { name: "Tuklas AI Tutor" }).waitFor({ timeout: 20000 });
 await sp.waitForFunction(() => document.querySelectorAll("[class*='rounded-bl']").length >= 1, null, { timeout: 20000 });
-const box = sp.getByPlaceholder(/Ask a question/);
+const box = sp.getByLabel("Message to the tutor");
 await box.fill("what is negative five plus three");
 await box.press("Enter");
 await sp.waitForFunction(() => document.querySelectorAll("[class*='rounded-bl']").length >= 2, null, { timeout: 20000 });
@@ -171,6 +174,7 @@ const ps = (await (await tctx.request.post(base + "/api/practice-sets", { data: 
 await tp.goto(base + "/teacher/classes");
 await tp.getByText("Grade 7 – Rizal").first().click();
 await tp.waitForURL(/\/teacher\/classes\//);
+await tp.getByRole("tab", { name: /Assignments/ }).click();
 await tp.getByRole("button", { name: /assignment/i }).first().click();
 await tp.locator("#assignment-title").fill("Warm-up " + run);
 await tp.locator("#assignment-practice").selectOption({ label: "Integers warm-up " + run });
@@ -194,7 +198,7 @@ for (let guard = 0; guard < 30; guard++) {
   if (await typed.count()) await typed.first().fill("5");
   else await sp.locator("[role=radio]").first().click();
   if (answered === 0) check(!/\$-?6\$/.test(await sp.locator("body").innerText()) || !/opposite/.test(await sp.locator("body").innerText()), "math in answer choices is typeset, not shown as raw $...$");
-  await sp.getByRole("button", { name: /Submit Answer/ }).click();
+  await sp.getByRole("button", { name: /Submit Answer|Check Answer/ }).click();
   answered++;
 }
 await sp.getByText(/Practice Complete/).waitFor({ timeout: 15000 });
@@ -205,7 +209,7 @@ await sp.waitForLoadState("networkidle").catch(() => {});
 check(/Integers warm-up/.test(await sp.locator("body").innerText()), "the finished practice appears in the student's history");
 
 // -------- 6. POST-TEST and the teacher's comparison
-await tp.goto(base + "/teacher/assessments");
+await openBank();
 await makeAssessment("Post-test " + run, "POST_TEST");
 await sp.goto(base + "/student/assessments");
 const prow = sp.getByTestId("assessment-row").filter({ hasText: "Post-test " + run });
@@ -227,16 +231,16 @@ check(/100%/.test(await sp.getByTestId("assessment-result").innerText()), "the s
 
 await tp.goto(base + "/teacher/assessments");
 await tp.getByTestId("compare-panel").waitFor();
-await tp.getByTestId("cmp-class").selectOption({ label: "Grade 7 – Rizal" });
+await tp.getByTestId("cmp-class").selectOption({ label: "Grade 7 – Rizal (1 Learner)" });
 await tp.getByTestId("cmp-pre").selectOption({ label: "Pre-test " + run });
 await tp.getByTestId("cmp-post").selectOption({ label: "Post-test " + run });
-await tp.getByTestId("cmp-run").click();
 await tp.getByTestId("cmp-result").waitFor();
 const cmpText = await tp.getByTestId("cmp-result").innerText();
 check(/100%/.test(cmpText) && /\+\d/.test(cmpText) && /1 student/.test(cmpText), `the teacher compares pre and post for the class and sees an improvement (${cmpText.replace(/\n+/g, " | ").slice(0, 140)})`);
 await shot(tp, "teacher-compare");
 
 // -------- 7. TEACHER: results, student list, archive
+await tp.getByRole("tab", { name: /Builder & Bank/ }).click();
 const prow2 = tp.getByTestId("teacher-assessment").filter({ hasText: "Pre-test " + run });
 await prow2.getByTestId("view-results").click();
 await tp.getByTestId("results-students").waitFor();
@@ -245,7 +249,7 @@ check(/Juan dela Cruz/.test(tbl) && /Completed/.test(tbl), "the teacher sees the
 await tp.goto(base + "/teacher/students");
 await tp.waitForLoadState("networkidle").catch(() => {});
 check(/Juan dela Cruz/.test(await tp.locator("body").innerText()), "the student appears in the teacher's student list");
-await tp.goto(base + "/teacher/assessments");
+await openBank();
 tp.once("dialog", (d) => d.accept());
 await tp.getByTestId("teacher-assessment").filter({ hasText: "Post-test " + run }).getByTestId("archive-assessment").click();
 await tp.getByText(/is archived/).waitFor();

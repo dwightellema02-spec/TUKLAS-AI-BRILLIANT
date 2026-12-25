@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ImageIcon } from "lucide-react";
 import { MathText } from "@/components/ui/MathText";
+import { SectionHeading } from "../SectionHeading";
 
 export interface ImageBlockProps {
   title?: string;
@@ -25,38 +26,34 @@ export function ImageBlock({ title, content, metadata }: ImageBlockProps) {
   const caption = parsedMeta.caption || (content !== imageUrl ? content : "");
 
   return (
-    <div className="space-y-3">
-      {title && (
-        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-          {title}
-        </h2>
-      )}
+    <div className="space-y-4">
+      {title && <SectionHeading icon={<ImageIcon />} title={title} />}
 
-      <div className="rounded-2xl border border-slate-200 overflow-hidden bg-slate-50 p-2 sm:p-4 text-center">
+      <figure className="rounded-xl border border-[#D9E2F5] bg-[#F7F9FF] p-3 sm:p-5 text-center">
         {imageUrl && !imageError ? (
           <img
             src={imageUrl}
             alt={altText}
             referrerPolicy="no-referrer"
             onError={() => setImageError(true)}
-            className="max-h-[420px] w-auto mx-auto rounded-xl object-contain shadow-xs"
+            className="max-h-[420px] w-auto max-w-full mx-auto rounded-lg object-contain"
           />
         ) : (
-          <div className="py-12 px-6 flex flex-col items-center justify-center text-slate-400 bg-white rounded-xl border border-dashed border-slate-200">
-            <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 mb-2">
+          <div className="py-10 px-6 flex flex-col items-center justify-center bg-white rounded-lg border border-dashed border-[#C9D3EA]">
+            <span className="w-12 h-12 rounded-full bg-[#E7EEFD] flex items-center justify-center text-tuklas-primary mb-2">
               <ImageIcon className="w-6 h-6" />
-            </div>
-            <p className="text-sm font-semibold text-slate-700">{title || "Educational Illustration"}</p>
-            <p className="text-xs text-slate-400 mt-0.5">{altText}</p>
+            </span>
+            <p className="text-sm font-semibold text-tuklas-topbar">{title || "Educational Illustration"}</p>
+            <p className="text-sm text-slate-500 mt-0.5">{altText}</p>
           </div>
         )}
 
         {caption && (
-          <div className="text-xs text-slate-500 mt-3 max-w-lg mx-auto italic">
+          <figcaption className="text-sm sm:text-[15px] mt-3 max-w-2xl mx-auto">
             <MathText content={caption} />
-          </div>
+          </figcaption>
         )}
-      </div>
+      </figure>
     </div>
   );
 }

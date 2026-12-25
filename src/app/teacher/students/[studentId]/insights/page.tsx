@@ -1,34 +1,19 @@
 import React, { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth/auth-context";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import { MathText } from "@/components/ui/MathText";
-import {
-  ArrowLeft,
-  Sparkles,
-  RefreshCw,
-  Search,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-  Layers,
-  HelpCircle,
-  Eye,
-  X,
-  FileCheck,
-  ChevronRight,
-  TrendingDown,
-  TrendingUp,
-  Compass,
-  ShieldAlert,
-  RotateCcw,
-  Award,
-  BarChart3,
-} from "lucide-react";
-import type { MistakeAnalysisDTO, MistakeCategoryType } from "@/lib/ai/types";
+import { Award, ChartNoAxesColumn, CircleCheck, Compass, Eye, History, PencilLine, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
 import { TeacherAdaptiveOverrideModal } from "@/components/adaptive/TeacherAdaptiveOverrideModal";
 import { MasteryBadge } from "@/components/mastery/MasteryBadge";
 import { MasteryDetailModal } from "@/components/mastery/MasteryDetailModal";
+import { StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
+import { Dialog } from "@/components/ui/Dialog";
+import { MathText } from "@/components/ui/MathText";
+import { Panel } from "@/components/ui/Panel";
+import { TabPanel, Tabs } from "@/components/ui/Tabs";
+import { btnOutline, btnPrimary, noteError, noteOk } from "@/components/ui/styles";
+import { getData } from "@/lib/api/get-data";
+import { answerText } from "@/lib/practice/answer-text";
+import { questionTypeLabel } from "@/lib/practice/question-types";
+import { activityTitle, decisionName, evidenceFacts, levelName, mistakeName, plainReason, recommendationSource, recommendationStatus, triggerName } from "@/lib/teacher/plain-names";
+import type { MistakeAnalysisDTO } from "@/lib/ai/types";
 import type { AdaptiveRecommendationDTO } from "@/lib/adaptive/adaptive-types";
 import type { SkillMasteryDTO } from "@/lib/mastery/mastery-types";
 
@@ -37,12 +22,31 @@ export interface TeacherStudentInsightsPageProps {
   onNavigate?: (path: string) => void;
 }
 
-export default function TeacherStudentInsightsPage({
-  studentId,
-  onNavigate,
-}: TeacherStudentInsightsPageProps) {
-  const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<"MASTERY" | "ADAPTIVE" | "MISTAKES">("MASTERY");
+type Tab = "MASTERY" | "ADAPTIVE" | "MISTAKES";
+const CATEGORIES = ["ALL", "CONCEPTUAL_MISUNDERSTANDING", "SIGN_ERROR", "CALCULATION_ERROR", "PREREQUISITE_GAP", "APPLICATION_DIFFICULTY", "POSSIBLE_CARELESS_ERROR"];
+const pill = "inline-flex items-center h-6 px-2.5 rounded-full text-xs font-semibold whitespace-nowrap";
+const when = (iso: string) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+const STATUS_CLS: Record<string, string> = { ACTIVE: "bg-[#D9F7E4] text-[#14713A]", COMPLETED: "bg-[#DDE9FE] text-[#1E40AF]" };
+
+/** A saved answer to a matching or ordering question is text that holds a list or pairs. */
+function shownAnswer(type: string, stored: unknown, questionData?: unknown): string {
+  let answer = stored;
+  if (typeof stored === "string" && /^[[{]/.test(stored.trim())) { try { answer = JSON.parse(stored); } catch { /* shown as it is */ } }
+  return answerText({ type, questionData }, answer);
+}
+
+/** The numbers a recommendation was based on, as small facts. */
+function Facts({ summary }: { summary?: string | null }) {
+  return (
+    <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      {evidenceFacts(summary).map(([k, v]) => <div key={k} className="flex gap-1.5"><dt className="text-slate-600">{k}:</dt><dd className="font-semibold text-tuklas-topbar">{v}</dd></div>)}
+    </dl>
+  );
+}
+
+/** The full evidence behind one learner's results: skill levels, next steps with the teacher's overrides, and mistake patterns. */
+export default function TeacherStudentInsightsPage({ studentId, onNavigate }: TeacherStudentInsightsPageProps) {
+  const [activeTab, setActiveTab] = useState<Tab>("MASTERY");
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
   const [insights, setInsights] = useState<MistakeAnalysisDTO[]>([]);
@@ -61,6 +65,8 @@ export default function TeacherStudentInsightsPage({
   const [overrideModalOpen, setOverrideModalOpen] = useState(false);
   const [selectedRecForOverride, setSelectedRecForOverride] = useState<AdaptiveRecommendationDTO | null>(null);
   const [recalculatingAdaptive, setRecalculatingAdaptive] = useState(false);
+  const [name, setName] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
 
   const handleNav = (path: string) => {
     if (onNavigate) onNavigate(path);
@@ -129,6 +135,9 @@ export default function TeacherStudentInsightsPage({
     loadInsights();
     loadAdaptive();
     loadMasteries();
+    let live = true;
+    getData<any>(`/api/teacher/students/${studentId}`).then((d) => { if (live && d?.student?.name) setName(d.student.name); });
+    return () => { live = false; };
   }, [studentId]);
 
   const handleRecalculateAdaptive = async () => {
@@ -157,6 +166,7 @@ export default function TeacherStudentInsightsPage({
   const handleTriggerAnalysis = async () => {
     setAnalyzing(true);
     setError(null);
+    setNotice(null);
     try {
       const token = localStorage.getItem("tuklas_token");
       const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -165,15 +175,15 @@ export default function TeacherStudentInsightsPage({
       const res = await fetch(`/api/teacher/students/${studentId}/analyze`, {
         method: "POST",
         headers,
-        body: JSON.stringify({
-          skillId: "skl_02", // Default to Comparing Integers or student's active skill
-          maxAttempts: 10,
-        }),
+        // no skill id: the analyzer looks at the learner's latest answers in any skill
+        body: JSON.stringify({ maxAttempts: 10 }),
       });
 
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to generate analysis.");
       await loadInsights();
+      setActiveTab("MISTAKES");
+      setNotice("The learner's latest answers were analyzed. The newest result is first.");
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Analysis failed";
       setError(msg);
@@ -182,717 +192,230 @@ export default function TeacherStudentInsightsPage({
     }
   };
 
-  const getCategoryColor = (cat: MistakeCategoryType) => {
-    switch (cat) {
-      case "CONCEPTUAL_MISUNDERSTANDING":
-        return "bg-purple-50 text-purple-800 border-purple-200";
-      case "SIGN_ERROR":
-        return "bg-amber-50 text-amber-800 border-amber-200";
-      case "CALCULATION_ERROR":
-        return "bg-blue-50 text-blue-800 border-blue-200";
-      case "PREREQUISITE_GAP":
-        return "bg-red-50 text-red-800 border-red-200";
-      case "APPLICATION_DIFFICULTY":
-        return "bg-teal-50 text-teal-800 border-teal-200";
-      case "POSSIBLE_CARELESS_ERROR":
-        return "bg-emerald-50 text-emerald-800 border-emerald-200";
-      default:
-        return "bg-slate-100 text-slate-700 border-slate-200";
-    }
-  };
+  // A saved choice is only its id ("c1"), so the words are read from the question itself.
+  const [questionData, setQuestionData] = useState<Record<string, unknown>>({});
+  useEffect(() => {
+    const ids = new Set((activeEvidenceModal?.evidences ?? []).filter((e) => e.questionType === "MULTIPLE_CHOICE" && e.studentAnswer && !(e.questionId in questionData)).map((e) => e.questionId));
+    ids.forEach((id) => getData<any>(`/api/questions/${id}`).then((q) => { if (q) setQuestionData((all) => ({ ...all, [id]: q.questionData })); }));
+  }, [activeEvidenceModal]);
 
   const filteredInsights = insights.filter((item) => {
     if (selectedCategory === "ALL") return true;
     return item.category === selectedCategory;
   });
+  const activeRec = adaptiveHistory.find((r) => r.status === "ACTIVE");
+  const skillName = (rec: AdaptiveRecommendationDTO) => rec.skillTitle || masteries.find((m) => m.skillId === rec.skillId)?.skillTitle || rec.lessonTitle || "Current skill";
+  const spin = (on: boolean) => `w-4 h-4 ${on ? "animate-spin" : ""}`;
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6">
-      <div className="max-w-5xl mx-auto space-y-6">
-        {/* Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => handleNav("/teacher")}
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-200 transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-slate-900">Student Learning Insights</h1>
-                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
-                  AI Mistake Analyzer
-                </Badge>
-              </div>
-              <p className="text-xs text-slate-500">
-                Evidence-based pattern identification for Student ID: <span className="font-mono">{studentId}</span>
-              </p>
-            </div>
-          </div>
+    <StaffPage>
+      <StaffHead
+        crumbs={[{ label: "Students", path: "/teacher/students" }, { label: name || "Learner", path: `/teacher/students/${studentId}` }, { label: "Detailed Insights" }]}
+        onNavigate={handleNav}
+        title={name ? `Learning Insights: ${name}` : "Learning Insights"}
+        text="Skill levels, next steps and mistake patterns, each with the evidence behind it."
+        actions={<>
+          <button type="button" onClick={() => { loadInsights(); loadAdaptive(); loadMasteries(); }} disabled={loading} className={btnOutline}><RefreshCw className={spin(loading)} />Refresh</button>
+          <button type="button" onClick={handleTriggerAnalysis} disabled={analyzing} className={btnPrimary}><Sparkles className="w-4 h-4" />{analyzing ? "Analyzing..." : "Analyze Mistakes Now"}</button>
+        </>}
+      />
 
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={loadInsights}
-              disabled={loading}
-              className="text-xs gap-1.5"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
-            </Button>
+      {error && <p role="alert" className={`${noteError} mt-4`}>{error}</p>}
+      {notice && !error && <p role="status" className={`${noteOk} mt-4`}>{notice}</p>}
 
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleTriggerAnalysis}
-              disabled={analyzing}
-              className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{analyzing ? "Analyzing Patterns..." : "Analyze Learning Pattern"}</span>
-            </Button>
-          </div>
-        </div>
+      <Tabs<Tab>
+        className="mt-5"
+        idBase="insights"
+        label="Learner insights"
+        value={activeTab}
+        onChange={setActiveTab}
+        items={[
+          { id: "MASTERY", label: `Skill Mastery (${masteries.length})` },
+          { id: "ADAPTIVE", label: "Next Steps and Overrides" },
+          { id: "MISTAKES", label: `Mistake Patterns (${insights.length})` },
+        ]}
+      />
 
-        {error && (
-          <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* Phase 10 & 9 Navigation Tabs */}
-        <div className="flex border-b border-slate-200 gap-6 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setActiveTab("MASTERY")}
-            className={`pb-3 px-1 border-b-2 flex items-center gap-2 transition-colors cursor-pointer ${
-              activeTab === "MASTERY"
-                ? "border-emerald-600 text-emerald-700"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <Award className="w-4 h-4" />
-            <span>Competency Mastery Matrix</span>
-            {masteries.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">
-                {masteries.length} Skills
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("ADAPTIVE")}
-            className={`pb-3 px-1 border-b-2 flex items-center gap-2 transition-colors cursor-pointer ${
-              activeTab === "ADAPTIVE"
-                ? "border-teal-600 text-teal-700"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <Compass className="w-4 h-4" />
-            <span>Adaptive Next Steps & Overrides</span>
-            {adaptiveHistory.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px]">
-                {adaptiveHistory.filter((r) => r.status === "ACTIVE").length} Active
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("MISTAKES")}
-            className={`pb-3 px-1 border-b-2 flex items-center gap-2 transition-colors cursor-pointer ${
-              activeTab === "MISTAKES"
-                ? "border-emerald-600 text-emerald-700"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>Mistake Patterns & Evidence</span>
-            {insights.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">
-                {insights.length}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* TAB 0: COMPETENCY MASTERY MATRIX */}
+      <TabPanel idBase="insights" value={activeTab} className="mt-4 xl:mt-5">
         {activeTab === "MASTERY" && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">Student Competency Mastery Matrix</h2>
-                <p className="text-xs text-slate-500">
-                  Deterministic, multi-dimensional mastery states evaluated from attempts, consistency, difficulty, and mistake history.
-                </p>
-              </div>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={loadMasteries}
-                disabled={loadingMastery}
-                className="text-xs gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className={`w-3.5 h-3.5 ${loadingMastery ? "animate-spin" : ""}`} />
-                <span>{loadingMastery ? "Refreshing..." : "Refresh Mastery Matrix"}</span>
-              </Button>
-            </div>
-
+          <Panel icon={<Award />} title="Skill Mastery" action={<button type="button" onClick={loadMasteries} disabled={loadingMastery} className="inline-flex items-center gap-2 min-h-[34px] text-sm font-semibold text-tuklas-primary hover:underline disabled:opacity-50"><RotateCcw className={spin(loadingMastery)} />Check Again</button>}>
+            <p className="text-sm text-slate-600 -mt-1">Levels come from answers, steadiness, question difficulty and repeated mistakes.</p>
             {masteries.length === 0 ? (
-              <div className="p-8 text-center bg-white rounded-2xl border border-dashed border-slate-300 space-y-2">
-                <Award className="w-8 h-8 text-slate-400 mx-auto" />
-                <p className="text-sm font-semibold text-slate-700">No mastery records evaluated yet.</p>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Mastery evaluates automatically as the student attempts lesson checkpoints and practice sets.
-                </p>
-              </div>
+              <p className="mt-4 rounded-xl border border-dashed border-[#C9D3EA] bg-[#F8FAFF] px-4 py-8 text-center text-sm text-slate-600">{loadingMastery ? "Loading skills..." : "No skill has been checked yet. Levels appear when the learner answers lesson checkpoints and practice sets."}</p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <ul className="mt-4 grid grid-cols-1 lg:grid-cols-2 min-[90rem]:grid-cols-3 gap-3 xl:gap-4">
                 {masteries.map((m) => (
-                  <div
-                    key={m.id}
-                    className="p-5 rounded-2xl border border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs transition-all space-y-3"
-                  >
+                  <li key={m.id} className="min-w-0 flex flex-col rounded-xl border border-[#D9E2F5] bg-[#F8FAFF] p-4">
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        {m.lessonTitle && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
-                            {m.lessonTitle}
-                          </span>
-                        )}
-                        <h3 className="text-base font-bold text-slate-900 leading-snug">{m.skillTitle}</h3>
+                      <div className="min-w-0">
+                        {m.lessonTitle && <p className="text-[13px] text-slate-600 leading-snug">{m.lessonTitle}</p>}
+                        <h3 className="text-base font-semibold text-tuklas-topbar leading-snug">{m.skillTitle}</h3>
                       </div>
-                      <MasteryBadge level={m.status} size="md" />
+                      <MasteryBadge level={m.status} size="sm" />
                     </div>
-
-                    <div className="grid grid-cols-4 gap-2 text-center text-xs">
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Accuracy</span>
-                        <span className="font-extrabold text-slate-900">{Math.round(m.accuracy * 100)}%</span>
-                      </div>
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Recent</span>
-                        <span className="font-extrabold text-blue-600">{Math.round(m.recentAccuracy * 100)}%</span>
-                      </div>
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Consistency</span>
-                        <span className="font-extrabold text-teal-700">{Math.round(m.consistencyScore * 100)}%</span>
-                      </div>
-                      <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block">Attempts</span>
-                        <span className="font-extrabold text-slate-900">{m.attemptCount}</span>
-                      </div>
+                    <dl className="mt-3 mb-3 grid grid-cols-4 gap-2 text-center">
+                      {[["Accuracy", `${Math.round(m.accuracy * 100)}%`], ["Recent", `${Math.round(m.recentAccuracy * 100)}%`], ["Steady", `${Math.round(m.consistencyScore * 100)}%`], ["Answers", String(m.attemptCount)]].map(([k, v]) => (
+                        <div key={k} className="rounded-lg border border-[#E3EAF8] bg-white px-1 py-2"><dt className="text-[13px] text-slate-600">{k}</dt><dd className="mt-0.5 text-base font-bold text-tuklas-topbar">{v}</dd></div>
+                      ))}
+                    </dl>
+                    <div className="mt-auto flex items-center justify-between gap-3">
+                      <span className="text-[13px] text-slate-600">Rules {m.masteryVersion.replace(/^MASTERY_V/, "version ")}</span>
+                      <button type="button" onClick={() => setSelectedMasteryForAudit(m)} className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border border-[#C9D3EA] bg-white text-sm font-semibold whitespace-nowrap text-tuklas-topbar hover:border-tuklas-primary hover:text-tuklas-primary"><ChartNoAxesColumn className="w-4 h-4" />View Evidence<span className="sr-only">: {m.skillTitle}</span></button>
                     </div>
-
-                    <div className="p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1">
-                      <p className="font-medium text-slate-800">{m.explanation?.summary || m.evidenceSummary}</p>
-                      {m.explanation?.why && (
-                        <p className="text-[11px] text-slate-500">
-                          <span className="font-bold">Evidence: </span>
-                          {m.explanation.why}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-xs">
-                      <span className="text-[11px] text-slate-400">
-                        Version: {m.masteryVersion}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSelectedMasteryForAudit(m)}
-                        className="text-xs gap-1.5 cursor-pointer"
-                      >
-                        <BarChart3 className="w-3.5 h-3.5" />
-                        <span>Audit Evidence</span>
-                      </Button>
-                    </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </div>
+          </Panel>
         )}
 
-        {/* TAB 1: ADAPTIVE LEARNING & OVERRIDES */}
         {activeTab === "ADAPTIVE" && (
-          <div className="space-y-6">
-            {/* Action Bar */}
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">Current Adaptive Trajectory</h2>
-                <p className="text-xs text-slate-500">
-                  Automated deterministic next-step recommendations derived from student attempt evidence.
-                </p>
-              </div>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleRecalculateAdaptive}
-                disabled={recalculatingAdaptive}
-                className="text-xs gap-1.5"
-              >
-                <RotateCcw className={`w-3.5 h-3.5 ${recalculatingAdaptive ? "animate-spin" : ""}`} />
-                <span>{recalculatingAdaptive ? "Recalculating..." : "Recalculate Recommendation"}</span>
-              </Button>
-            </div>
-
-            {/* Active Recommendation Display */}
-            {(() => {
-              const activeRec = adaptiveHistory.find((r) => r.status === "ACTIVE");
-              if (!activeRec) {
-                return (
-                  <div className="p-8 text-center bg-white rounded-2xl border border-dashed border-slate-300 space-y-3">
-                    <Compass className="w-8 h-8 text-slate-400 mx-auto" />
-                    <p className="text-sm font-semibold text-slate-700">No active recommendation at this time.</p>
-                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                      Click below to trigger a deterministic evaluation of this student's latest attempts and mistake reports.
-                    </p>
-                    <Button variant="primary" size="sm" onClick={handleRecalculateAdaptive} disabled={recalculatingAdaptive}>
-                      Generate Recommendation
-                    </Button>
-                  </div>
-                );
-              }
-
-              return (
-                <div className="bg-white rounded-2xl border border-teal-200/90 p-5 sm:p-6 shadow-xs space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold uppercase tracking-wider text-teal-800">
-                          Active Recommendation
-                        </span>
-                        <Badge variant="outline" className="text-[10px] font-bold bg-teal-50 text-teal-700 border-teal-200">
-                          {activeRec.decisionType}
-                        </Badge>
-                        {activeRec.targetDifficulty && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                            Difficulty: {activeRec.targetDifficulty}
-                          </span>
-                        )}
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-mono">
-                          Source: {activeRec.source}
-                        </span>
-                      </div>
-                      <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                        {activeRec.skillTitle || "Active Curriculum Skill"}
-                      </h3>
-                    </div>
-
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => {
-                        setSelectedRecForOverride(activeRec);
-                        setOverrideModalOpen(true);
-                      }}
-                      className="gap-1.5 text-xs bg-amber-600 hover:bg-amber-700 text-white shrink-0"
-                    >
-                      <ShieldAlert className="w-3.5 h-3.5" />
-                      <span>Apply Teacher Override</span>
-                    </Button>
-                  </div>
-
-                  {/* Rationale & Explanation */}
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
-                    <div>
-                      <span className="font-bold text-slate-700 block">System Rationale:</span>
-                      <p className="text-slate-800 mt-0.5">{activeRec.reason}</p>
-                    </div>
-
-                    {activeRec.explanation?.message && (
-                      <div className="pt-2 border-t border-slate-200/60">
-                        <span className="font-bold text-teal-800 block">Student-Facing Explanation:</span>
-                        <p className="text-slate-700 italic mt-0.5">"{activeRec.explanation.message}"</p>
-                      </div>
-                    )}
-
-                    <div className="pt-2 border-t border-slate-200/60 text-slate-500 font-mono text-[11px]">
-                      <span className="font-bold text-slate-700 font-sans">Evidence Summary: </span>
-                      {activeRec.evidenceSummary}
-                    </div>
-                  </div>
-
-                  {/* Target Activity */}
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <div className="text-slate-600">
-                      <span className="font-bold text-slate-800">Target Activity: </span>
-                      <span>{activeRec.recommendedActivityTitle || activeRec.recommendedActivityType}</span>
-                    </div>
-                    <span className="text-slate-400">
-                      Generated {new Date(activeRec.createdAt).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Recommendation History Table */}
-            <div className="space-y-3 pt-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Traceable Recommendation History ({adaptiveHistory.length})
-              </h3>
-
-              {loadingAdaptive ? (
-                <div className="py-8 text-center text-xs text-slate-400">Loading adaptive history...</div>
-              ) : adaptiveHistory.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400 bg-white rounded-xl border border-slate-200">
-                  No historical recommendations recorded yet.
+          <div className="grid grid-cols-1 gap-4 xl:gap-5 xl:grid-cols-2 items-start">
+            <Panel icon={<Compass />} title="Current Next Step" action={<button type="button" onClick={handleRecalculateAdaptive} disabled={recalculatingAdaptive} className="inline-flex items-center gap-2 min-h-[34px] text-sm font-semibold text-tuklas-primary hover:underline disabled:opacity-50"><RotateCcw className={spin(recalculatingAdaptive)} />{recalculatingAdaptive ? "Checking..." : "Recalculate"}</button>}>
+              {!activeRec ? (
+                <div className="rounded-xl border border-dashed border-[#C9D3EA] bg-[#F8FAFF] px-4 py-8 text-center">
+                  <p className="text-sm text-slate-600">There is no active recommendation for this learner.</p>
+                  <button type="button" onClick={handleRecalculateAdaptive} disabled={recalculatingAdaptive} className={`${btnPrimary} mt-4`}>Create a Recommendation</button>
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {adaptiveHistory.map((rec) => {
-                    const hasOverrides = rec.overrides && rec.overrides.length > 0;
-                    return (
-                      <div
-                        key={rec.id}
-                        className="bg-white rounded-xl border border-slate-200 p-4 text-xs space-y-2 shadow-2xs hover:border-slate-300 transition-colors"
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-900">{rec.skillTitle || "Skill"}</span>
-                            <Badge
-                              variant="outline"
-                              className={`text-[10px] font-bold ${
-                                rec.status === "ACTIVE"
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : rec.status === "COMPLETED"
-                                  ? "bg-blue-50 text-blue-700 border-blue-200"
-                                  : rec.status === "SUPERSEDED"
-                                  ? "bg-slate-100 text-slate-500 border-slate-200"
-                                  : "bg-amber-50 text-amber-700 border-amber-200"
-                              }`}
-                            >
-                              {rec.status}
-                            </Badge>
-                            <span className="font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">
-                              {rec.decisionType}
-                            </span>
-                          </div>
-
-                          <span className="text-[11px] text-slate-400">
-                            {new Date(rec.createdAt).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}
-                          </span>
-                        </div>
-
-                        <p className="text-slate-600">{rec.reason}</p>
-
-                        <div className="text-[11px] text-slate-500 font-mono bg-slate-50 p-2 rounded-lg border border-slate-100">
-                          {rec.evidenceSummary}
-                        </div>
-
-                        {/* Audit Trail for Teacher Overrides */}
-                        {hasOverrides && (
-                          <div className="mt-2 p-2.5 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px] space-y-1">
-                            <span className="font-bold text-amber-900 block flex items-center gap-1">
-                              <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Teacher Override Audit Record</span>
-                            </span>
-                            {rec.overrides?.map((ovr) => (
-                              <div key={ovr.id} className="text-amber-800">
-                                Overridden by <span className="font-semibold">{ovr.teacherName || "Teacher"}</span>:{" "}
-                                <span className="font-mono font-bold">{ovr.originalDecision} → {ovr.overrideDecision}</span>
-                                <p className="italic mt-0.5">"{ovr.reason}"</p>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                <div data-testid="active-recommendation">
+                  <p className="text-lg font-semibold text-tuklas-topbar leading-snug">{skillName(activeRec)}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <span className={`${pill} bg-[#DDE9FE] text-[#1E40AF]`}>{decisionName(activeRec.decisionType)}</span>
+                    {activeRec.targetDifficulty && <span className={`${pill} bg-[#E8ECF4] text-slate-700`}>{levelName(activeRec.targetDifficulty)}</span>}
+                    <span className={`${pill} bg-[#E8ECF4] text-slate-700`}>{recommendationSource(activeRec.source)}</span>
+                  </div>
+                  <dl className="mt-4 space-y-3 text-[15px] leading-relaxed">
+                    <div><dt className="text-sm font-semibold text-tuklas-topbar">Why</dt><dd className="mt-0.5 text-slate-700">{plainReason(activeRec.reason)}</dd></div>
+                    <div><dt className="text-sm font-semibold text-tuklas-topbar">Activity</dt><dd className="mt-0.5 text-slate-700">{activityTitle(activeRec)}</dd></div>
+                    {activeRec.explanation?.message && <div><dt className="text-sm font-semibold text-tuklas-topbar">What the learner reads</dt><dd className="mt-1 rounded-xl border border-[#C9D9F9] bg-[#F1F5FE] px-4 py-3 text-slate-800">{activeRec.explanation.message}</dd></div>}
+                    <div><dt className="text-sm font-semibold text-tuklas-topbar mb-1">Evidence</dt><dd><Facts summary={activeRec.evidenceSummary} /></dd></div>
+                  </dl>
+                  <div className="mt-4 pt-4 border-t border-[#E8EEFB] flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-sm text-slate-600">Made on {when(activeRec.createdAt)}</span>
+                    <button type="button" onClick={() => { setSelectedRecForOverride(activeRec); setOverrideModalOpen(true); }} className={btnPrimary}><PencilLine className="w-4 h-4" />Override This Step</button>
+                  </div>
                 </div>
               )}
-            </div>
-          </div>
-        )}
+            </Panel>
 
-        {/* TAB 2: MISTAKE PATTERNS & EVIDENCE */}
-        {activeTab === "MISTAKES" && (
-          <div className="space-y-6">
-            {/* Category Filters */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          {[
-            "ALL",
-            "CONCEPTUAL_MISUNDERSTANDING",
-            "SIGN_ERROR",
-            "CALCULATION_ERROR",
-            "PREREQUISITE_GAP",
-            "APPLICATION_DIFFICULTY",
-            "POSSIBLE_CARELESS_ERROR",
-          ].map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`shrink-0 text-xs px-3 py-1.5 rounded-full font-medium transition-colors ${
-                selectedCategory === cat
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-              }`}
-            >
-              {cat === "ALL" ? "All Categories" : cat.replace(/_/g, " ")}
-            </button>
-          ))}
-        </div>
-
-        {/* Insights List */}
-        {loading ? (
-          <div className="py-16 text-center text-slate-500 text-sm">Loading learning insights...</div>
-        ) : filteredInsights.length === 0 ? (
-          <div className="py-16 text-center bg-white rounded-2xl border border-slate-200 p-8 space-y-3">
-            <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
-              <Sparkles className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-slate-800 text-base">No learning difficulties detected</h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              The student has not accumulated enough recurring errors in this category, or recent practice shows strong performance.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleTriggerAnalysis}
-              className="mt-2 text-xs"
-            >
-              Run On-Demand Analysis
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {filteredInsights.map((insight) => {
-              const confidencePercent = Math.round(insight.confidence * 100);
-
-              return (
-                <div
-                  key={insight.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4 hover:border-slate-300 transition-all"
-                >
-                  {/* Card Header */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className={`text-xs font-bold ${getCategoryColor(insight.category)}`}>
-                        {insight.category.replace(/_/g, " ")}
-                      </Badge>
-
-                      {insight.status === "OUTDATED" && (
-                        <Badge variant="outline" className="text-[10px] text-slate-400 border-slate-200">
-                          Outdated
-                        </Badge>
+            <Panel icon={<History />} title={`History (${adaptiveHistory.length})`}>
+              {adaptiveHistory.length === 0 ? <p className="text-sm text-slate-600">{loadingAdaptive ? "Loading history..." : "No recommendation has been made yet."}</p> : (
+                <ul className="space-y-3">
+                  {adaptiveHistory.map((rec) => (
+                    <li key={rec.id} className="rounded-xl border border-[#D9E2F5] bg-[#F8FAFF] px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <span className="text-[15px] font-semibold text-tuklas-topbar mr-auto">{skillName(rec)}</span>
+                        <span className={`${pill} ${STATUS_CLS[rec.status] ?? "bg-[#E8ECF4] text-slate-700"}`}>{recommendationStatus(rec.status)}</span>
+                      </div>
+                      <p className="mt-1 text-sm text-slate-600">{decisionName(rec.decisionType)} • {when(rec.createdAt)}</p>
+                      <p className="mt-1.5 text-sm text-slate-700 leading-snug">{plainReason(rec.reason)}</p>
+                      <div className="mt-2"><Facts summary={rec.evidenceSummary} /></div>
+                      {rec.overrides && rec.overrides.length > 0 && (
+                        <div className="mt-2.5 rounded-lg border border-[#F3D48B] bg-[#FFF8E6] px-3 py-2.5 text-sm text-[#7C4A03] leading-snug">
+                          <p className="font-semibold">Changed by a teacher</p>
+                          {rec.overrides.map((o) => <p key={o.id} className="mt-1"><b className="font-semibold">{o.teacherName || "Teacher"}:</b> {decisionName(o.originalDecision)} → {decisionName(o.overrideDecision)}. "{o.reason}"</p>)}
+                        </div>
                       )}
-
-                      <span className="text-xs font-semibold text-slate-700">
-                        {insight.skillTitle || "General Practice"}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3 text-xs">
-                      <div className="flex items-center gap-1.5 font-semibold text-slate-600">
-                        <span>Confidence:</span>
-                        <span className="font-mono text-emerald-700 font-bold">{confidencePercent}%</span>
-                      </div>
-                      <span className="text-slate-300">•</span>
-                      <span className="text-slate-400">
-                        {new Date(insight.createdAt).toLocaleDateString([], {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* 4 Pillars: Observation vs Pattern vs Cause vs Recommendation */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Observed Evidence */}
-                    <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 block">
-                        1. Observed Evidence (Facts)
-                      </span>
-                      <p className="text-xs sm:text-sm text-slate-800 leading-relaxed font-medium">
-                        {insight.observation}
-                      </p>
-                    </div>
-
-                    {/* Identified Pattern */}
-                    <div className="p-3.5 bg-amber-50/60 rounded-xl border border-amber-200/80 space-y-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-amber-700 block">
-                        2. Inferred Error Pattern
-                      </span>
-                      <p className="text-xs sm:text-sm text-amber-950 leading-relaxed font-medium">
-                        {insight.pattern}
-                      </p>
-                    </div>
-
-                    {/* Possible Cause */}
-                    <div className="p-3.5 bg-purple-50/60 rounded-xl border border-purple-200/80 space-y-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-purple-700 block">
-                        3. Pedagogical Hypothesis
-                      </span>
-                      <p className="text-xs sm:text-sm text-purple-950 leading-relaxed">
-                        {insight.possibleCause || "Emerging learning pattern."}
-                      </p>
-                    </div>
-
-                    {/* Suggested Support */}
-                    <div className="p-3.5 bg-emerald-50/60 rounded-xl border border-emerald-200/80 space-y-1">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-700 block">
-                        4. Suggested Educational Support
-                      </span>
-                      <div className="text-xs sm:text-sm text-emerald-950 leading-relaxed font-medium">
-                        <MathText content={insight.recommendation} />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Inspect Evidence Button */}
-                  <div className="pt-2 flex items-center justify-between border-t border-slate-100">
-                    <span className="text-xs text-slate-500">
-                      Triggered by: <span className="font-mono text-slate-700">{insight.trigger}</span> (v{insight.analyzerVersion})
-                    </span>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setActiveEvidenceModal(insight)}
-                      className="text-xs gap-1.5 text-slate-700 hover:text-slate-900 border-slate-200"
-                    >
-                      <Eye className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Inspect Evidence ({insight.evidences?.length || 0} Attempts)</span>
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
           </div>
         )}
 
-        {/* Evidence Inspection Modal */}
-        {activeEvidenceModal && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
-              {/* Modal Header */}
-              <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-                <div>
-                  <h3 className="font-bold text-slate-900 text-sm sm:text-base">
-                    Underlying Attempt Evidence
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Category: <span className="font-bold text-slate-700">{activeEvidenceModal.category}</span> •{" "}
-                    {activeEvidenceModal.evidences?.length || 0} attempts evaluated
-                  </p>
-                </div>
-                <button
-                  onClick={() => setActiveEvidenceModal(null)}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Evidence Scroll Area */}
-              <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
-                {activeEvidenceModal.evidences && activeEvidenceModal.evidences.length > 0 ? (
-                  activeEvidenceModal.evidences.map((ev, idx) => (
-                    <div
-                      key={ev.attemptId || idx}
-                      className="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center">
-                            #{idx + 1}
-                          </span>
-                          <Badge variant="outline" className="text-[10px]">
-                            {ev.questionType}
-                          </Badge>
-                          <Badge variant="outline" className="text-[10px]">
-                            {ev.difficulty}
-                          </Badge>
-                        </div>
-
-                        <span
-                          className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                            ev.isCorrect
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              : "bg-red-50 text-red-700 border border-red-200"
-                          }`}
-                        >
-                          {ev.isCorrect ? "Correct" : "Incorrect"}
-                        </span>
-                      </div>
-
-                      {/* Question prompt */}
-                      <div className="text-xs sm:text-sm text-slate-800 font-medium">
-                        <MathText content={ev.questionPrompt} />
-                      </div>
-
-                      {/* Student answer */}
-                      <div className="p-2.5 bg-slate-50 rounded-lg text-xs space-y-1">
-                        <div className="flex justify-between">
-                          <span className="text-slate-500 font-medium">Student Answer:</span>
-                          <span className="font-mono text-slate-900 font-bold">{ev.studentAnswer}</span>
-                        </div>
-                        {ev.timeTakenMs && (
-                          <div className="flex justify-between text-slate-400 text-[11px]">
-                            <span>Time taken:</span>
-                            <span>{Math.round(ev.timeTakenMs / 1000)}s</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="py-8 text-center text-xs text-slate-500">
-                    No individual attempts linked to this historical analysis record.
-                  </div>
-                )}
-              </div>
-
-              {/* Modal Footer */}
-              <div className="p-4 border-t border-slate-100 bg-slate-50 flex justify-end">
-                <Button variant="outline" size="sm" onClick={() => setActiveEvidenceModal(null)}>
-                  Close Evidence Inspector
-                </Button>
-              </div>
+        {activeTab === "MISTAKES" && (
+          <div className="space-y-4 xl:space-y-5">
+            <div role="group" aria-label="Kind of mistake" className="flex flex-wrap gap-2">
+              {CATEGORIES.map((cat) => {
+                const on = selectedCategory === cat;
+                return <button key={cat} type="button" aria-pressed={on} onClick={() => setSelectedCategory(cat)} className={`min-h-[36px] px-3.5 rounded-full border text-sm font-medium ${on ? "border-tuklas-primary bg-tuklas-primary text-white" : "border-[#C9D3EA] bg-white text-tuklas-topbar hover:border-tuklas-primary"}`}>{cat === "ALL" ? "All Mistakes" : mistakeName(cat)}</button>;
+              })}
             </div>
+
+            {loading ? <p className="py-14 text-center text-sm text-slate-600">Loading mistake patterns...</p> : filteredInsights.length === 0 ? (
+              <Panel className="text-center">
+                <span aria-hidden="true" className="mx-auto w-12 h-12 rounded-full bg-[#DCFCE7] text-[#15803D] flex items-center justify-center"><CircleCheck className="w-6 h-6" /></span>
+                <p className="mt-3 text-base font-bold text-tuklas-topbar">No mistake pattern here yet</p>
+                <p className="mt-1 text-sm text-slate-600 max-w-md mx-auto leading-relaxed">The learner has too few repeated mistakes of this kind, or their recent practice is strong.</p>
+                <button type="button" onClick={handleTriggerAnalysis} disabled={analyzing} className={`${btnOutline} mt-4`}>{analyzing ? "Analyzing..." : "Analyze the Latest Answers"}</button>
+              </Panel>
+            ) : filteredInsights.map((insight) => (
+              <Panel
+                key={insight.id}
+                testId="mistake-insight"
+                title={insight.skillTitle || insight.lessonTitle || "Latest answers in all skills"}
+                action={<span className="flex flex-wrap justify-end gap-2">{insight.status === "OUTDATED" && <span className={`${pill} bg-[#E8ECF4] text-slate-700`}>Older result</span>}<span className={`${pill} bg-[#FEF3C7] text-[#92400E]`}>{mistakeName(insight.category)}</span></span>}
+              >
+                <dl className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[15px] leading-relaxed">
+                  <div className="rounded-xl border border-[#D9E2F5] bg-[#F8FAFF] px-4 py-3"><dt className="text-sm font-semibold text-tuklas-topbar">1. What was observed</dt><dd className="mt-1 text-slate-700">{insight.observation}</dd></div>
+                  <div className="rounded-xl border border-[#F3D48B] bg-[#FFFBF0] px-4 py-3"><dt className="text-sm font-semibold text-tuklas-topbar">2. Likely pattern</dt><dd className="mt-1 text-slate-700">{insight.pattern}</dd></div>
+                  <div className="rounded-xl border border-[#D9E2F5] bg-[#F8FAFF] px-4 py-3"><dt className="text-sm font-semibold text-tuklas-topbar">3. Possible cause</dt><dd className="mt-1 text-slate-700">{insight.possibleCause || "Not clear yet."}</dd></div>
+                  <div className="rounded-xl border border-[#C9D9F9] bg-[#F1F5FE] px-4 py-3"><dt className="text-sm font-semibold text-tuklas-topbar">4. Suggested support</dt><dd className="mt-1"><MathText content={insight.recommendation} /></dd></div>
+                </dl>
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-slate-600">{Math.round(insight.confidence * 100)}% confidence • Made {triggerName(insight.trigger)} • {when(insight.createdAt)}</p>
+                  <button type="button" onClick={() => setActiveEvidenceModal(insight)} className={btnOutline}><Eye className="w-4 h-4" />View Answers ({insight.evidences?.length || 0})</button>
+                </div>
+              </Panel>
+            ))}
           </div>
         )}
-        {/* Teacher Adaptive Override Modal */}
-        {overrideModalOpen && selectedRecForOverride && (
-          <TeacherAdaptiveOverrideModal
-            isOpen={overrideModalOpen}
-            onClose={() => {
-              setOverrideModalOpen(false);
-              setSelectedRecForOverride(null);
-            }}
-            recommendation={selectedRecForOverride}
-            studentId={studentId}
-            onSuccess={loadAdaptive}
-          />
-        )}
+      </TabPanel>
 
-        {/* Teacher Mastery Evidence Audit Modal */}
-        <MasteryDetailModal
-          isOpen={Boolean(selectedMasteryForAudit)}
-          onClose={() => setSelectedMasteryForAudit(null)}
-          mastery={selectedMasteryForAudit}
-          isTeacherView={true}
-          onRecalculate={async (skillId) => {
-            await loadMasteries();
-            const refreshed = masteries.find((m) => m.skillId === skillId);
-            if (refreshed) setSelectedMasteryForAudit(refreshed);
+      {activeEvidenceModal && (
+        <Dialog
+          wide
+          testId="evidence-dialog"
+          title="Answers Behind This Result"
+          text={`${mistakeName(activeEvidenceModal.category)} • ${activeEvidenceModal.evidences?.length || 0} answer${activeEvidenceModal.evidences?.length === 1 ? "" : "s"} checked`}
+          onClose={() => setActiveEvidenceModal(null)}
+          footer={<button type="button" onClick={() => setActiveEvidenceModal(null)} className={btnOutline}>Close</button>}
+        >
+          {activeEvidenceModal.evidences && activeEvidenceModal.evidences.length > 0 ? (
+            <ol className="space-y-3">
+              {activeEvidenceModal.evidences.map((ev, idx) => (
+                <li key={ev.attemptId || idx} className="rounded-xl border border-[#D9E2F5] bg-[#F8FAFF] px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-tuklas-topbar">{idx + 1}.</span>
+                    <span className="text-sm text-slate-600 mr-auto">{questionTypeLabel(ev.questionType)} • {levelName(ev.difficulty)}</span>
+                    <span className={`${pill} ${ev.isCorrect ? "bg-[#D9F7E4] text-[#14713A]" : "bg-[#FEE2E2] text-[#B91C1C]"}`}>{ev.isCorrect ? "Correct" : "Incorrect"}</span>
+                  </div>
+                  <MathText content={ev.questionPrompt} className="mt-1.5 text-[15px] text-slate-900" />
+                  <div className="mt-2 flex flex-wrap items-baseline gap-x-2 text-sm"><span className="text-slate-600">Learner's answer:</span><MathText content={shownAnswer(ev.questionType, ev.studentAnswer, questionData[ev.questionId])} className="font-semibold text-tuklas-topbar" /></div>
+                  {ev.timeTakenMs ? <p className="mt-1 text-[13px] text-slate-600">Time: {Math.round(ev.timeTakenMs / 1000)} seconds</p> : null}
+                </li>
+              ))}
+            </ol>
+          ) : <p className="py-6 text-center text-sm text-slate-600">No single answers are linked to this older result.</p>}
+        </Dialog>
+      )}
+
+      {overrideModalOpen && selectedRecForOverride && (
+        <TeacherAdaptiveOverrideModal
+          isOpen={overrideModalOpen}
+          onClose={() => {
+            setOverrideModalOpen(false);
+            setSelectedRecForOverride(null);
           }}
+          recommendation={selectedRecForOverride}
+          studentId={studentId}
+          onSuccess={loadAdaptive}
         />
-      </div>
-    </div>
+      )}
+
+      <MasteryDetailModal
+        isOpen={Boolean(selectedMasteryForAudit)}
+        onClose={() => setSelectedMasteryForAudit(null)}
+        mastery={selectedMasteryForAudit}
+        isTeacherView={true}
+        onRecalculate={async (skillId) => {
+          await loadMasteries();
+          const refreshed = masteries.find((m) => m.skillId === skillId);
+          if (refreshed) setSelectedMasteryForAudit(refreshed);
+        }}
+      />
+    </StaffPage>
   );
 }

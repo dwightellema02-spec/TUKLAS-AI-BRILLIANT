@@ -1,5 +1,7 @@
 import React from "react";
+import { BookOpen } from "lucide-react";
 import { MathText } from "@/components/ui/MathText";
+import { SectionHeading } from "../SectionHeading";
 
 export interface TextBlockProps {
   title?: string;
@@ -9,12 +11,8 @@ export interface TextBlockProps {
 export function TextBlock({ title, content }: TextBlockProps) {
   return (
     <div className="space-y-4">
-      {title && (
-        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-          {title}
-        </h2>
-      )}
-      <div className="text-sm sm:text-base leading-relaxed text-slate-700 font-normal">
+      {title && <SectionHeading icon={<BookOpen />} title={title} />}
+      <div className="text-base sm:text-[17px] leading-relaxed">
         <MathText content={content} />
       </div>
     </div>

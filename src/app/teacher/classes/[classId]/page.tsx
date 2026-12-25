@@ -1,18 +1,21 @@
-import React, { useState, useEffect } from "react";
-import { useAuth, authFetch } from "@/lib/auth/auth-context";
-import { TeacherNav, StudentTable, MasteryDistributionCard, LessonAccessCard } from "@/components/teacher";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import {
-  GraduationCap,
-  Users,
-  ArrowLeft,
-  BookOpen,
-  PlusCircle,
-  Calendar,
-  CheckCircle2,
-  Loader2,
-} from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { CalendarDays, Check, Copy, FileDown, Gauge, GraduationCap, Users } from "lucide-react";
+import { authFetch } from "@/lib/auth/auth-context";
+import { MasteryDistributionCard, StudentTable } from "@/components/teacher";
+import { AssignmentDialog, AssignmentsPanel, ClassAssignment } from "@/components/teacher/classroom/Assignments";
+import { AddLearnersPanel, ClassCodePanel } from "@/components/teacher/classroom/ClassCode";
+import { LessonAccessPanel } from "@/components/teacher/classroom/LessonAccess";
+import { RmaResults } from "@/components/teacher/classroom/RmaResults";
+import { Chip, StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
+import { PageState } from "@/components/ui/PageState";
+import { TabPanel, Tabs } from "@/components/ui/Tabs";
+import { btnOutline, btnPrimary, noteError, noteWarn } from "@/components/ui/styles";
+import type { StudentListItemDTO } from "@/lib/teacher/teacher-types";
+import { rmaNumber, useClassRma } from "@/lib/teacher/use-class-rma";
+import { useLessonAccess } from "@/lib/teacher/use-lesson-access";
+
+const TABS = ["roster", "rma", "access", "assignments", "mastery"] as const;
+type ClassTab = (typeof TABS)[number];
 
 export interface TeacherClassDetailPageProps {
   classId: string;
@@ -23,7 +26,6 @@ export default function TeacherClassDetailPage({
   classId,
   onNavigate,
 }: TeacherClassDetailPageProps) {
-  const { user } = useAuth();
   const [classData, setClassData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +46,7 @@ export default function TeacherClassDetailPage({
   const [rosterResults, setRosterResults] = useState<Array<{ email: string; status: string }>>([]);
   const [manageError, setManageError] = useState<string | null>(null);
   const [codeCopied, setCodeCopied] = useState(false);
+  const [rosterSearch, setRosterSearch] = useState("");
 
   const callApi = async (url: string, method: string, body?: unknown) => {
     setManageError(null);
@@ -60,13 +63,17 @@ export default function TeacherClassDetailPage({
     return json;
   };
 
-  // guardian consent (students under 18): recorded by the teacher; the roster comes from the class detail
-  const [guardianConsent, setGuardianConsent] = useState<Record<string, boolean>>({});
-  useEffect(() => { setGuardianConsent(Object.fromEntries((classData?.students || []).map((s: any) => [s.id, !!s.guardianConsent]))); }, [classData]);
+  // Guardian consent (students under 18), recorded by the teacher. The roster has the saved values; only what was ticked since
+  // the class was read is kept here, so the boxes are right from the first moment.
+  const [ticked, setTicked] = useState<{ since: unknown; values: Record<string, boolean> }>({ since: null, values: {} });
+  const guardianConsent: Record<string, boolean> = {
+    ...Object.fromEntries((classData?.students || []).map((s: any) => [s.id, !!s.guardianConsent])),
+    ...(ticked.since === classData ? ticked.values : {}),
+  };
   const setConsent = async (studentId: string, given: boolean) => {
-    setGuardianConsent((c) => ({ ...c, [studentId]: given }));
-    const json = await callApi(`/api/teacher/students/${studentId}/guardian-consent`, "POST", { given });
-    if (!json) setGuardianConsent((c) => ({ ...c, [studentId]: !given }));
+    const mark = (value: boolean) => setTicked((t) => ({ since: classData, values: { ...(t.since === classData ? t.values : {}), [studentId]: value } }));
+    mark(given);
+    if (!(await callApi(`/api/teacher/students/${studentId}/guardian-consent`, "POST", { given }))) mark(!given);
   };
 
   const handleAddStudents = async (e: React.FormEvent) => {
@@ -79,14 +86,6 @@ export default function TeacherClassDetailPage({
       setEmailsText("");
       fetchClassDetail(true);
     }
-  };
-
-  const STATUS_TEXT: Record<string, string> = {
-    ADDED: "Added",
-    ALREADY_ENROLLED: "Already in class",
-    NO_STUDENT_ACCOUNT: "No student account with this email",
-    INVALID_EMAIL: "Not a valid email",
-    CLASS_FULL: "Class is full",
   };
 
   const handleRemove = async (studentId: string, name: string) => {
@@ -200,284 +199,133 @@ export default function TeacherClassDetailPage({
     }
   };
 
+  // Once the class is known: its RMA results when it has learners, otherwise the roster (that is where learners are added).
+  const learners: StudentListItemDTO[] = classData?.students || [];
+  const rma = useClassRma(classId, classData ? learners.length : null);
+  const access = useLessonAccess(classId);
+  const [chosenTab, setChosenTab] = useState<ClassTab | null>(() => {
+    const asked = new URLSearchParams(window.location.search).get("tab");
+    return TABS.includes(asked as ClassTab) ? (asked as ClassTab) : null;
+  });
+  const firstTab = useRef<ClassTab | null>(null);
+  if (classData && !firstTab.current) firstTab.current = learners.length > 0 ? "rma" : "roster";
+  const tab: ClassTab = chosenTab ?? firstTab.current ?? "roster";
+  const showTab = (next: ClassTab) => {
+    if (tab === "rma" && next !== "rma" && rma.changed && !window.confirm("The RMA results you typed are not saved yet. Leave them?")) return;
+    setChosenTab(next);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?tab=${next}`); // a reload keeps the same tab
+  };
+
+  const crumbs = [{ label: "Classes", path: "/teacher/classes" }];
+  if (loading) return <PageState loading title="Loading your class" />;
+  if (error || !classData) {
+    return (
+      <PageState
+        icon={<GraduationCap />}
+        title="This class could not be opened"
+        text={error ?? undefined}
+        onRetry={() => fetchClassDetail()}
+        action={<button type="button" onClick={() => handleNav("/teacher/classes")} className={btnOutline}>Back to Classes</button>}
+      />
+    );
+  }
+
+  const { classroom } = classData;
+  const assignments: ClassAssignment[] = classData.assignments || [];
+  const active = assignments.filter((a) => !a.dueDate || new Date(a.dueDate).getTime() >= Date.now()).length;
+  const archived = !!classroom.archivedAt;
+  const summary = rma.view?.summary;
+  const latest = summary?.EOSY.mps != null ? "EOSY" : summary?.BOSY.mps != null ? "BOSY" : null;
+  const query = rosterSearch.trim().toLowerCase();
+  const shownLearners = learners.filter((s) => !query || s.name.toLowerCase().includes(query) || s.email.toLowerCase().includes(query));
+
   return (
-    <div className="min-h-[calc(100vh-140px)] bg-slate-50/70">
-      <TeacherNav currentTab="classes" onNavigate={handleNav} />
+    <StaffPage>
+      <StaffHead
+        crumbs={[...crumbs, { label: `${classroom.name} (${classroom.subject})` }]}
+        onNavigate={handleNav}
+        title={`${classroom.name} • S.Y. ${classroom.schoolYear}`}
+        beside={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="inline-flex items-center gap-2 h-9 pl-3 pr-1 rounded-lg border border-[#C5CFE3] bg-[#E9EDF6] text-[15px] text-tuklas-topbar">
+              Class Code: <b data-testid="join-code">{classroom.joinCode || "------"}</b>
+              <button type="button" onClick={copyCode} aria-label={codeCopied ? "Class code copied" : "Copy the class code"} title="Copy" className="w-7 h-7 rounded-md flex items-center justify-center text-slate-600 hover:bg-white hover:text-tuklas-primary">{codeCopied ? <Check className="w-4 h-4 text-[#15803D]" /> : <Copy className="w-4 h-4" />}</button>
+            </span>
+            <span className="text-[15px] text-slate-600">{archived ? "This class is archived" : !classroom.joinCodeActive ? "The code is off" : codeCopied ? "Copied" : "Share with learners to join"}</span>
+          </span>
+        }
+        chips={<>
+          <Chip icon={<Users />}>{learners.length} Learner{learners.length === 1 ? "" : "s"}</Chip>
+          <Chip icon={<CalendarDays />}>{active} Active Assignment{active === 1 ? "" : "s"}</Chip>
+          {latest && <Chip icon={<Gauge />}>{latest} MPS: {rmaNumber(summary![latest].mps, "%")}</Chip>}
+        </>}
+        actions={<>
+          <button type="button" onClick={() => showTab("access")} className={btnOutline}>Manage Lesson Access</button>
+          <button type="button" onClick={rma.exportCsv} disabled={!rma.view} data-testid="rma-export" className={`${btnPrimary} max-sm:w-full`}><FileDown className="w-4 h-4 shrink-0" />Export RMA Recording Sheet (Coded • No Names)</button>
+        </>}
+      />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleNav("/teacher/classes")}
-            className="gap-2 text-slate-600 text-xs"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Classes</span>
-          </Button>
-        </div>
+      {archived && <p className={`${noteWarn} mt-4`}>This class is archived. Learners cannot see it and the roster is read-only.</p>}
+      {manageError && <p role="alert" className={`${noteError} mt-4`}>{manageError}</p>}
 
-        {loading && (
-          <div className="py-24 text-center">
-            <Loader2 className="w-8 h-8 animate-spin text-teal-600 mx-auto mb-2" />
-            <p className="text-xs font-bold text-slate-700">Loading classroom metrics...</p>
-          </div>
-        )}
+      <Tabs
+        className="mt-5 xl:mt-6"
+        idBase="class"
+        label="Class"
+        value={tab}
+        onChange={showTab}
+        items={[
+          { id: "roster", label: `Roster & Activity (${learners.length})` },
+          { id: "rma", label: "RMA Phase 52 Results" },
+          { id: "access", label: "Lesson Access" },
+          { id: "assignments", label: "Assignments & Tasks" },
+          { id: "mastery", label: "Mastery Spread" },
+        ]}
+      />
 
-        {error && (
-          <div className="bg-white rounded-3xl border border-red-200 p-8 text-center max-w-md mx-auto shadow-xs">
-            <h2 className="text-base font-bold text-slate-900 mb-2">Access Restricted or Error</h2>
-            <p className="text-xs text-slate-600 mb-6">{error}</p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleNav("/teacher/classes")}
-              className="text-xs"
-            >
-              Return to Classes
-            </Button>
-          </div>
-        )}
-
-        {classData && !loading && (
-          <div className="space-y-8">
-            {/* Class Header Banner */}
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-100">
-                      S.Y. {classData.classroom.schoolYear}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      Grade {classData.classroom.gradeLevel} {classData.classroom.subject}
-                    </span>
-                  </div>
-                  <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
-                    {classData.classroom.name}
-                  </h1>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => setAssignmentModalOpen(true)}
-                    className="gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    <span>Create Assignment</span>
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            {/* Class management: join code + roster */}
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs space-y-5" data-testid="class-manage">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">Class code</h2>
-                  <p className="text-xs text-slate-500">Students enter this code on their dashboard to join. Turn it off when your roster is complete.</p>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span data-testid="join-code" className="font-mono text-xl font-black tracking-widest bg-slate-100 rounded-xl px-4 py-2 text-slate-900">
-                    {classData.classroom.joinCode || "------"}
-                  </span>
-                  <Button size="sm" variant="outline" onClick={copyCode} className="text-xs">{codeCopied ? "Copied" : "Copy"}</Button>
-                  <Button size="sm" variant="outline" onClick={handleRegenerate} className="text-xs">New code</Button>
-                  <Button size="sm" variant="outline" onClick={() => handleUpdate({ joinCodeActive: !classData.classroom.joinCodeActive })} className="text-xs">
-                    {classData.classroom.joinCodeActive ? "Turn code off" : "Turn code on"}
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => handleUpdate({ archived: !classData.classroom.archivedAt })} className="text-xs">
-                    {classData.classroom.archivedAt ? "Restore class" : "Archive class"}
-                  </Button>
-                </div>
-              </div>
-              {!classData.classroom.joinCodeActive && <p className="text-xs text-amber-700">The class code is off. Nobody can join with it.</p>}
-              {classData.classroom.archivedAt && <p className="text-xs text-amber-700">This class is archived. Students cannot see it and the roster is read-only.</p>}
-              {manageError && <p role="alert" className="text-xs text-red-600">{manageError}</p>}
-
-              <form onSubmit={handleAddStudents} className="space-y-2" data-testid="add-students-form">
-                <label htmlFor="student-emails" className="text-xs font-bold text-slate-700 block">Add students by email (one per line, or comma-separated)</label>
-                <textarea id="student-emails" rows={3} value={emailsText} onChange={(e) => setEmailsText(e.target.value)} placeholder="juan@school.edu" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
-                <Button type="submit" size="sm" variant="primary" className="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs">Add to class</Button>
-              </form>
-              {rosterResults.length > 0 && (
-                <ul data-testid="roster-results" className="text-xs space-y-1">
-                  {rosterResults.map((r) => (
-                    <li key={r.email} className={r.status === "ADDED" ? "text-emerald-700" : "text-slate-600"}>
-                      {r.email}: {STATUS_TEXT[r.status] || r.status}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <LessonAccessCard classId={classId} students={(classData.students || []).map((s: any) => ({ id: s.id, name: s.name }))} />
-
-            {/* Assignments Section */}
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-teal-600" />
-                  <span>Class Assignments</span>
-                </h2>
-                <span className="text-xs text-slate-400">
-                  {classData.assignments?.length || 0} active
-                </span>
-              </div>
-
-              {classData.assignments?.length === 0 ? (
-                <p className="text-xs text-slate-400 py-3">No assignments created for this class yet.</p>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {classData.assignments.map((asg: any) => (
-                    <div
-                      key={asg.id}
-                      className="p-4 rounded-2xl border border-slate-100 bg-slate-50/60 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-900">
-                          {asg.title}
-                        </span>
-                        <Badge variant="success" className="text-[10px]">
-                          {asg.status}
-                        </Badge>
-                      </div>
-                      {asg.description && (
-                        <p className="text-xs text-slate-500 line-clamp-1">
-                          {asg.description}
-                        </p>
-                      )}
-                      {asg.dueDate && (
-                        <p className="text-[10px] text-slate-400 flex items-center gap-1 pt-1">
-                          <Calendar className="w-3 h-3" />
-                          <span>Due: {new Date(asg.dueDate).toLocaleDateString()}</span>
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Class Mastery Distribution */}
-            {classData.masteryDistribution && (
-              <MasteryDistributionCard distribution={classData.masteryDistribution} />
-            )}
-
-            {/* Enrolled Students Table */}
-            <div className="space-y-3">
-              <h2 className="text-base font-bold text-slate-900">
-                Enrolled Students ({classData.students?.length || 0})
-              </h2>
-              {(classData.students || []).length > 0 && (
-                <ul data-testid="roster-remove" className="flex flex-wrap gap-2">
-                  {(classData.students || []).map((st: any) => (
-                    <li key={st.id} className="flex items-center gap-2">
-                      <label className="text-[11px] text-slate-600 flex items-center gap-1" title="A parent or guardian's consent for this student is on file">
-                        <input type="checkbox" data-testid={`guardian-${st.id}`} aria-label={`Guardian consent on file for ${st.name}`} checked={!!guardianConsent[st.id]} onChange={(e) => setConsent(st.id, e.target.checked)} />
-                        <span>Guardian consent</span>
-                      </label>
-                      <button type="button" onClick={() => handleRemove(st.id, st.name)} aria-label={`Remove ${st.name}`} className="text-[11px] px-2 py-1 rounded-lg border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200">
-                        Remove {st.name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+      <TabPanel idBase="class" value={tab} className="mt-5">
+        {tab === "roster" && (
+          <div className="grid gap-5 min-[1600px]:grid-cols-[minmax(0,2.7fr)_minmax(0,1fr)] items-start">
+            <div className={`min-w-0 ${learners.length === 0 ? "max-[1599px]:order-last" : ""}`}>
               <StudentTable
-                students={classData.students || []}
-                total={classData.students?.length || 0}
+                title={<>Enrolled Learners <span className="font-medium text-slate-500">({learners.length})</span></>}
+                students={shownLearners}
+                total={learners.length}
                 page={1}
                 totalPages={1}
-                search=""
-                onSearchChange={() => {}}
+                search={rosterSearch}
+                onSearchChange={setRosterSearch}
                 onPageChange={() => {}}
                 onSelectStudent={(studentId) => handleNav(`/teacher/students/${studentId}`)}
+                hideClass
+                consent={{ values: guardianConsent, onChange: setConsent }}
+                onRemove={handleRemove}
               />
             </div>
-          </div>
-        )}
-
-        {/* Create Assignment Dialog */}
-        {assignmentModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 w-full max-w-md shadow-2xl space-y-4">
-              <h3 className="text-base font-bold text-slate-900">
-                Create Class Assignment
-              </h3>
-              <form onSubmit={handleCreateAssignment} className="space-y-3 text-xs">
-                <div>
-                  <label htmlFor="assignment-title" className="font-bold text-slate-700 block mb-1">
-                    Assignment Title
-                  </label>
-                  <input
-                    id="assignment-title"
-                    type="text"
-                    required
-                    value={assignmentTitle}
-                    onChange={(e) => setAssignmentTitle(e.target.value)}
-                    placeholder="e.g. Adding Integers Practice Problem Set"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="assignment-desc" className="font-bold text-slate-700 block mb-1">
-                    Instructions / Description
-                  </label>
-                  <textarea
-                    id="assignment-desc"
-                    rows={3}
-                    value={assignmentDesc}
-                    onChange={(e) => setAssignmentDesc(e.target.value)}
-                    placeholder="Provide instructions for students..."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-500"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="assignment-lesson" className="font-bold text-slate-700 block mb-1">Lesson</label>
-                  <select id="assignment-lesson" value={assignmentLessonId} onChange={(e) => setAssignmentLessonId(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
-                    <option value="">No lesson</option>
-                    {lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="assignment-practice" className="font-bold text-slate-700 block mb-1">Practice set</label>
-                  <select id="assignment-practice" value={assignmentPracticeId} onChange={(e) => setAssignmentPracticeId(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
-                    <option value="">No practice set</option>
-                    {practiceSets.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="assignment-due" className="font-bold text-slate-700 block mb-1">Due date</label>
-                  <input id="assignment-due" type="date" value={assignmentDue} onChange={(e) => setAssignmentDue(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
-                </div>
-                {assignmentError && <p role="alert" className="text-red-600">{assignmentError}</p>}
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setAssignmentModalOpen(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="sm"
-                    disabled={submittingAssignment}
-                    className="bg-teal-600 hover:bg-teal-700 text-white font-bold"
-                  >
-                    {submittingAssignment ? "Publishing..." : "Publish Assignment"}
-                  </Button>
-                </div>
-              </form>
+            <div className="grid gap-5 md:max-[1599px]:grid-cols-2 items-start">
+              <ClassCodePanel code={classroom.joinCode} active={!!classroom.joinCodeActive} archived={archived} copied={codeCopied} onCopy={copyCode} onNew={handleRegenerate} onToggle={() => handleUpdate({ joinCodeActive: !classroom.joinCodeActive })} onArchive={() => handleUpdate({ archived: !classroom.archivedAt })} />
+              <AddLearnersPanel value={emailsText} onChange={setEmailsText} onSubmit={handleAddStudents} results={rosterResults} />
             </div>
           </div>
         )}
-      </div>
-    </div>
+        {tab === "rma" && <RmaResults rma={rma} access={access} onShowLessons={() => showTab("access")} />}
+        {tab === "access" && <LessonAccessPanel access={access} learners={learners.map((s) => ({ id: s.id, name: s.name }))} readOnly={archived} />}
+        {tab === "assignments" && <AssignmentsPanel assignments={assignments} lessons={lessons} practiceSets={practiceSets} onCreate={() => setAssignmentModalOpen(true)} readOnly={archived} />}
+        {tab === "mastery" && <MasteryDistributionCard distribution={classData.masteryDistribution || []} />}
+      </TabPanel>
+
+      {assignmentModalOpen && (
+        <AssignmentDialog
+          title={assignmentTitle} setTitle={setAssignmentTitle}
+          description={assignmentDesc} setDescription={setAssignmentDesc}
+          lessonId={assignmentLessonId} setLessonId={setAssignmentLessonId}
+          practiceSetId={assignmentPracticeId} setPracticeSetId={setAssignmentPracticeId}
+          due={assignmentDue} setDue={setAssignmentDue}
+          lessons={lessons} practiceSets={practiceSets}
+          error={assignmentError} busy={submittingAssignment}
+          onSubmit={handleCreateAssignment} onClose={() => setAssignmentModalOpen(false)}
+        />
+      )}
+    </StaffPage>
   );
 }

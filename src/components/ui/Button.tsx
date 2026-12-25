@@ -24,7 +24,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantStyles = {
       primary:
-        "bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-500/20 focus-visible:ring-blue-500",
+        "bg-tuklas-primary text-white hover:bg-tuklas-primary-hover shadow-sm shadow-blue-900/20 focus-visible:ring-blue-500",
       secondary:
         "bg-slate-100 text-slate-800 hover:bg-slate-200 shadow-sm focus-visible:ring-slate-400",
       outline:
@@ -32,7 +32,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       ghost:
         "text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:ring-slate-400",
       accent:
-        "bg-teal-600 text-white hover:bg-teal-700 shadow-sm shadow-teal-500/20 focus-visible:ring-teal-500",
+        "bg-tuklas-navy-btn text-white hover:bg-tuklas-topbar shadow-sm focus-visible:ring-blue-500",
     };
 
     const sizeStyles = {

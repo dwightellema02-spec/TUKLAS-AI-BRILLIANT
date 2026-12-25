@@ -1,6 +1,7 @@
 import React from "react";
-import { PlusCircle, BookOpen, Users, CheckCircle2, Sparkles, FolderKanban } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { BookOpen, CirclePlus, Sparkles, Target, Users, Zap } from "lucide-react";
+import { Panel } from "@/components/ui/Panel";
+import { btnOutline, btnPrimary } from "@/components/ui/styles";
 
 export interface TeacherQuickActionsProps {
   onCreateLesson: () => void;
@@ -8,79 +9,21 @@ export interface TeacherQuickActionsProps {
   onViewStudents: () => void;
   onCreatePractice: () => void;
   onAskAI?: () => void;
+  className?: string;
 }
 
-export function TeacherQuickActions({
-  onCreateLesson,
-  onManageLessons,
-  onViewStudents,
-  onCreatePractice,
-  onAskAI,
-}: TeacherQuickActionsProps) {
+/** Shortcuts to the work a teacher does most. */
+export function TeacherQuickActions({ onCreateLesson, onManageLessons, onViewStudents, onCreatePractice, onAskAI, className = "" }: TeacherQuickActionsProps) {
+  const outline = `${btnOutline} max-sm:px-2! [&>svg]:w-4 [&>svg]:h-4 [&>svg]:text-tuklas-primary [&>svg]:shrink-0`;
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs mb-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-        <div>
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Control Center
-          </h2>
-          <p className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
-            Quick Actions
-          </p>
-        </div>
-        <p className="text-xs text-slate-500 max-w-sm">
-          Jump directly into lesson authoring, classroom student monitoring, or practice sets.
-        </p>
+    <Panel icon={<Zap />} title="Quick Actions" className={className}>
+      <div className="grid grid-cols-2 gap-2.5">
+        <button type="button" onClick={onCreateLesson} className={`${btnPrimary} col-span-2`}><CirclePlus className="w-4 h-4" />Create Lesson</button>
+        <button type="button" onClick={onManageLessons} className={outline}><BookOpen />Manage Lessons</button>
+        <button type="button" onClick={onViewStudents} className={outline}><Users />View Learners</button>
+        <button type="button" onClick={onCreatePractice} className={outline}><Target />Practice Sets</button>
+        {onAskAI && <button type="button" onClick={onAskAI} className={outline}><Sparkles />AI Assistant</button>}
       </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 pt-4">
-        <Button
-          variant="primary"
-          onClick={onCreateLesson}
-          className="gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold h-11 text-xs shadow-xs"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>Create Lesson</span>
-        </Button>
-
-        <Button
-          variant="outline"
-          onClick={onManageLessons}
-          className="gap-2 border-slate-200 hover:bg-slate-50 text-slate-700 font-bold h-11 text-xs"
-        >
-          <BookOpen className="w-4 h-4 text-blue-600" />
-          <span>Manage Lessons</span>
-        </Button>
-
-        <Button
-          variant="outline"
-          onClick={onViewStudents}
-          className="gap-2 border-slate-200 hover:bg-slate-50 text-slate-700 font-bold h-11 text-xs"
-        >
-          <Users className="w-4 h-4 text-indigo-600" />
-          <span>View Students</span>
-        </Button>
-
-        <Button
-          variant="outline"
-          onClick={onCreatePractice}
-          className="gap-2 border-slate-200 hover:bg-slate-50 text-slate-700 font-bold h-11 text-xs"
-        >
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          <span>Practice Sets</span>
-        </Button>
-
-        {onAskAI && (
-          <Button
-            variant="secondary"
-            onClick={onAskAI}
-            className="gap-2 bg-gradient-to-r from-indigo-50 to-purple-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 font-bold h-11 text-xs col-span-2 sm:col-span-4 lg:col-span-1"
-          >
-            <Sparkles className="w-4 h-4 text-indigo-600" />
-            <span>AI Assistant</span>
-          </Button>
-        )}
-      </div>
-    </div>
+    </Panel>
   );
 }

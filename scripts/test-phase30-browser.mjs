@@ -21,16 +21,16 @@ const stamp = Date.now();
 const email = `ph${stamp}@school.test`;
 const pw1 = "Stud3ntPass9", pw2 = "N3wStudentPass7";
 
-// ---- A: a student registers through the API, then signs in through the real sign-in dialog
+// ---- A: a student registers through the API, then signs in through the real sign-in form (it is on the home page)
 const ctxA = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await ctxA.request.post(base + "/api/auth/register", { data: { name: "Account Tester", email, password: pw1 } });
 await ctxA.clearCookies();
 const A = await ctxA.newPage(); watch(A);
 await A.goto(base + "/");
-await A.getByRole("button", { name: /Sign In/i }).first().click();
-await A.getByPlaceholder("name@school.edu.ph").fill(email);
-await A.getByPlaceholder("••••••••").fill(pw1);
-await A.getByRole("dialog").getByRole("button", { name: /^Sign In$/i }).click();
+const signInCard = A.getByTestId("inline-auth");
+await signInCard.getByPlaceholder("name@school.edu.ph").fill(email);
+await signInCard.getByPlaceholder("••••••••").fill(pw1);
+await signInCard.getByRole("button", { name: /Sign In to Tuklas/i }).click();
 await A.waitForFunction(() => document.body.innerText.includes("Account Tester"), null, { timeout: 15000 });
 // sign-in may still be navigating when the name appears: let the page settle before reading storage (this raced about 1 run in 4)
 await A.waitForLoadState("networkidle").catch(() => {});

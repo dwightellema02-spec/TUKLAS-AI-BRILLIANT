@@ -1,46 +1,30 @@
-import React from "react";
-import { Button } from "@/components/ui/Button";
-import { AlertCircle, RotateCcw, Home } from "lucide-react";
+import React, { Component, ReactNode } from "react";
+import { AlertCircle } from "lucide-react";
+import { PageState } from "@/components/ui/PageState";
+import { btnOutline } from "@/components/ui/styles";
 
-export interface ErrorProps {
-  error?: Error;
-  reset?: () => void;
-  onNavigateHome?: () => void;
-}
+/** Shown in place of a page that stopped working. The menu around it stays, so the person can open another page. */
+export class PageErrorBoundary extends Component<{ path: string; onNavigateHome: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
 
-export default function ErrorPage({ error, reset, onNavigateHome }: ErrorProps) {
-  return (
-    <div
-      role="alert"
-      className="min-h-[50vh] flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto"
-    >
-      <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center mb-4">
-        <AlertCircle className="w-6 h-6" />
-      </div>
-      <h2 className="text-xl font-bold text-slate-900 mb-2">Something went wrong</h2>
-      <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-        {error?.message || "An unexpected error occurred while loading this view. Please try again."}
-      </p>
-      <div className="flex items-center gap-3">
-        {reset && (
-          <Button variant="primary" size="sm" onClick={() => reset()} className="gap-2">
-            <RotateCcw className="w-4 h-4" />
-            <span>Try Again</span>
-          </Button>
-        )}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            if (onNavigateHome) onNavigateHome();
-            else window.location.href = "/";
-          }}
-          className="gap-2"
-        >
-          <Home className="w-4 h-4" />
-          <span>Go Home</span>
-        </Button>
-      </div>
-    </div>
-  );
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidUpdate(before: { path: string }) {
+    if (this.state.failed && before.path !== this.props.path) this.setState({ failed: false });
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <PageState
+        icon={<AlertCircle />}
+        title="This page stopped working"
+        text="Please try again. If it happens again, go back to the home page and tell your teacher or administrator."
+        onRetry={() => this.setState({ failed: false })}
+        action={<button type="button" onClick={this.props.onNavigateHome} className={btnOutline}>Go to Home</button>}
+      />
+    );
+  }
 }

@@ -1,6 +1,5 @@
 import React from "react";
-import { Sparkles, ArrowRight, Lightbulb, CheckCircle2, BookOpen, RotateCcw } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
+import { BookOpen, Lightbulb, RotateCcw, Target } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { MathText } from "@/components/ui/MathText";
 import type { MistakeAnalysisDTO, MistakeCategoryType } from "@/lib/ai/types";
@@ -12,131 +11,51 @@ export interface StudentInsightCardProps {
   className?: string;
 }
 
-export function StudentInsightCard({
-  insight,
-  onReviewLesson,
-  onPracticeAgain,
-  className = "",
-}: StudentInsightCardProps) {
-  const getCategoryLabel = (category: MistakeCategoryType) => {
-    switch (category) {
-      case "CONCEPTUAL_MISUNDERSTANDING":
-        return "Concept Insight";
-      case "SIGN_ERROR":
-        return "Sign Rule Practice";
-      case "CALCULATION_ERROR":
-        return "Calculation Tip";
-      case "PREREQUISITE_GAP":
-        return "Foundation Builder";
-      case "APPLICATION_DIFFICULTY":
-        return "Word Problem Tip";
-      case "INCONSISTENT_PERFORMANCE":
-        return "Execution Strategy";
-      case "POSSIBLE_CARELESS_ERROR":
-        return "Review & Verify";
-      case "QUESTION_TYPE_DIFFICULTY":
-        return "Format Guidance";
-      default:
-        return "Practice Insight";
-    }
-  };
+const CATEGORY: Partial<Record<MistakeCategoryType, string>> = {
+  CONCEPTUAL_MISUNDERSTANDING: "Concept Insight",
+  SIGN_ERROR: "Sign Rule Practice",
+  CALCULATION_ERROR: "Calculation Tip",
+  PREREQUISITE_GAP: "Foundation Builder",
+  APPLICATION_DIFFICULTY: "Word Problem Tip",
+  INCONSISTENT_PERFORMANCE: "Execution Strategy",
+  POSSIBLE_CARELESS_ERROR: "Review & Verify",
+  QUESTION_TYPE_DIFFICULTY: "Format Guidance",
+};
 
-  const getConfidenceBadge = (confidence: number) => {
-    if (confidence >= 0.8) {
-      return (
-        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-          High Pattern Match
-        </span>
-      );
-    }
-    if (confidence >= 0.5) {
-      return (
-        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-          Moderate Observation
-        </span>
-      );
-    }
-    return (
-      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-        Early Observation
-      </span>
-    );
-  };
-
+/** What the Mistake Analyzer found over several answers in one skill, and what to do about it. */
+export function StudentInsightCard({ insight, onReviewLesson, onPracticeAgain, className = "" }: StudentInsightCardProps) {
+  const { confidence } = insight;
+  const sureness = confidence >= 0.8 ? "Clear pattern" : confidence >= 0.5 ? "Likely pattern" : "Early observation";
   return (
-    <div
-      className={`rounded-2xl border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50/30 p-5 sm:p-6 shadow-xs space-y-4 ${className}`}
-    >
-      {/* Top Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <Sparkles className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h4 className="text-sm font-bold text-slate-900 leading-tight">
-                {insight.skillTitle || insight.lessonTitle || "Learning Insight"}
-              </h4>
-              <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-800 border-emerald-200">
-                {getCategoryLabel(insight.category)}
-              </Badge>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Analyzed {new Date(insight.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}
-            </p>
+    <section aria-label="Learning insight" className={`bg-white rounded-2xl border border-[#D9E2F5] shadow-card p-4 sm:p-5 text-left ${className}`}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex items-start gap-3 min-w-0">
+          <Lightbulb aria-hidden="true" className="w-6 h-6 mt-0.5 text-[#D97706] shrink-0" />
+          <div className="min-w-0">
+            <h3 className="text-[17px] font-bold text-tuklas-topbar leading-snug">{insight.skillTitle || insight.lessonTitle || "Learning Insight"}</h3>
+            <p className="text-[13px] text-slate-500">{sureness} • {new Date(insight.createdAt).toLocaleDateString([], { month: "short", day: "numeric" })}</p>
           </div>
         </div>
-
-        <div>{getConfidenceBadge(insight.confidence)}</div>
+        <span className="rounded-full bg-[#FDE9B8] text-[#92400E] px-3 py-1 text-[13px] font-medium">{CATEGORY[insight.category] ?? "Practice Insight"}</span>
       </div>
 
-      {/* Observation & Pattern */}
-      <div className="space-y-2 text-xs sm:text-sm text-slate-700 bg-slate-50/70 p-3.5 rounded-xl border border-slate-100">
-        <div className="font-semibold text-slate-900 flex items-center gap-1.5 text-xs text-emerald-800">
-          <Lightbulb className="w-3.5 h-3.5 text-emerald-600" />
-          <span>What We Noticed:</span>
+      <dl className="mt-3.5 grid sm:grid-cols-2 gap-2.5 text-[15px] text-slate-700">
+        <div className="rounded-xl border border-[#F3D48B] bg-[#FFF8E6] px-3.5 py-3">
+          <dt className="font-semibold text-tuklas-topbar">What We Noticed</dt>
+          <dd className="mt-1 leading-relaxed">{insight.pattern || insight.observation}</dd>
         </div>
-        <p className="leading-relaxed">{insight.pattern || insight.observation}</p>
-      </div>
-
-      {/* Recommended Action */}
-      <div className="space-y-1.5 text-xs sm:text-sm text-emerald-950 bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-200/70">
-        <span className="font-bold text-emerald-900 text-xs flex items-center gap-1.5">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
-          <span>Suggested Practice:</span>
-        </span>
-        <div className="leading-relaxed">
-          <MathText content={insight.recommendation} />
+        <div className="rounded-xl border border-[#D9E2F5] bg-[#F5F8FF] px-3.5 py-3">
+          <dt className="font-semibold text-tuklas-topbar flex items-center gap-2"><Target aria-hidden="true" className="w-4 h-4 text-tuklas-primary" />Suggested Practice</dt>
+          <dd className="mt-1"><MathText content={insight.recommendation} /></dd>
         </div>
-      </div>
+      </dl>
 
-      {/* Actions */}
-      <div className="pt-2 flex flex-wrap items-center gap-2">
-        {insight.lessonId && onReviewLesson && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onReviewLesson(insight.lessonId)}
-            className="text-xs gap-1.5 border-emerald-200 text-emerald-800 hover:bg-emerald-50"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Review Lesson</span>
-          </Button>
-        )}
-
-        {onPracticeAgain && (
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => onPracticeAgain(insight.skillId)}
-            className="text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white ml-auto"
-          >
-            <span>Practice Again</span>
-            <RotateCcw className="w-3 h-3" />
-          </Button>
-        )}
-      </div>
-    </div>
+      {((insight.lessonId && onReviewLesson) || onPracticeAgain) && (
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          {onPracticeAgain && <Button variant="primary" onClick={() => onPracticeAgain(insight.skillId)} className="min-h-[44px]"><RotateCcw aria-hidden="true" className="w-4 h-4" /><span>Practice Again</span></Button>}
+          {insight.lessonId && onReviewLesson && <Button variant="outline" onClick={() => onReviewLesson(insight.lessonId)} className="min-h-[44px] border-[#B9CBF3]! text-tuklas-primary!"><BookOpen aria-hidden="true" className="w-4 h-4" /><span>Review Lesson</span></Button>}
+        </div>
+      )}
+    </section>
   );
 }

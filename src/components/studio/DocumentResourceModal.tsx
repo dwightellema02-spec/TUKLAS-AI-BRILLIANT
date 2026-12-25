@@ -1,6 +1,8 @@
 import React, { useRef, useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { FileText, X, AlertCircle, StickyNote, CheckCircle2, UploadCloud } from "lucide-react";
+import { CheckCircle2, UploadCloud } from "lucide-react";
+import { Dialog } from "@/components/ui/Dialog";
+import { TabPanel, Tabs } from "@/components/ui/Tabs";
+import { btnOutline, btnPrimary, field, fieldLabel, noteError, noteWarn, textarea } from "@/components/ui/styles";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const ACCEPTED_EXTENSIONS = [".pdf", ".docx", ".txt"];
@@ -117,164 +119,65 @@ export function DocumentResourceModal({ isOpen, lessonId, onClose, onResourceAdd
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in"
+    <Dialog
+      title="Add a Document or Note"
+      text="The AI Tutor uses the text it can read here to help learners with this lesson."
+      closeLabel="Close dialog"
+      onClose={() => { if (!busy) handleClose(); }}
+      footer={
+        <>
+          <button type="button" onClick={handleClose} disabled={busy} className={btnOutline}>{result ? "Done" : "Cancel"}</button>
+          <button type="submit" form="resource-form" disabled={busy} className={btnPrimary}>{busy ? (activeTab === "DOCUMENT" ? "Uploading and reading…" : "Saving…") : "Save Resource"}</button>
+        </>
+      }
     >
-      <div className="relative w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between p-5 border-b border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              {activeTab === "DOCUMENT" ? <FileText className="w-5 h-5" /> : <StickyNote className="w-5 h-5" />}
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                {activeTab === "DOCUMENT" ? "Upload Learning Document" : "Add Instructional Teacher Note"}
-              </h2>
-              <p className="text-xs text-slate-500">The AI Tutor can only use text it can actually read</p>
-            </div>
-          </div>
-          <button
-            onClick={handleClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-            aria-label="Close dialog"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="flex border-b border-slate-100 px-6 pt-3 bg-slate-50/50">
-          <button
-            type="button"
-            onClick={() => switchTab("DOCUMENT")}
-            className={`pb-2.5 text-xs font-semibold border-b-2 mr-4 transition-colors ${
-              activeTab === "DOCUMENT" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-900"
-            }`}
-          >
-            Document (PDF / DOCX / TXT)
-          </button>
-          <button
-            type="button"
-            onClick={() => switchTab("TEACHER_NOTE")}
-            className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors ${
-              activeTab === "TEACHER_NOTE" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-500 hover:text-slate-900"
-            }`}
-          >
-            Instructional Note
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {error && (
-            <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {result && !result.usableByAITutor && (
-            <div role="status" className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                The file was added, but the AI Tutor cannot read it. {result.error}
-              </span>
-            </div>
-          )}
+      <Tabs idBase="resource" label="What to add" value={activeTab} onChange={switchTab} items={[{ id: "DOCUMENT", label: "Document" }, { id: "TEACHER_NOTE", label: "Teacher Note" }]} />
+      <TabPanel idBase="resource" value={activeTab} className="pt-4">
+        <form id="resource-form" onSubmit={handleSubmit} className="space-y-4">
+          {error && <p role="alert" className={noteError}>{error}</p>}
+          {result && !result.usableByAITutor && <p role="status" className={noteWarn}>The file was added, but the AI Tutor cannot read it. {result.error}</p>}
 
           {activeTab === "DOCUMENT" ? (
             <>
               <div>
-                <label htmlFor="doc-file" className="block text-xs font-semibold text-slate-700 mb-1">
-                  File
-                </label>
-                <label
-                  htmlFor="doc-file"
-                  className="flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50 px-4 py-6 cursor-pointer text-center"
-                >
+                <span className={fieldLabel}>File</span>
+                <input id="doc-file" ref={fileInput} type="file" accept=".pdf,.docx,.txt" aria-label="File" onChange={handleFileChange} className="peer sr-only" />
+                <label htmlFor="doc-file" className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#A9B8D6] bg-[#F8FAFF] px-4 py-6 text-center cursor-pointer hover:border-tuklas-primary peer-focus-visible:border-tuklas-primary peer-focus-visible:ring-2 peer-focus-visible:ring-tuklas-primary/30">
                   {file ? (
                     <>
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                      <span className="text-xs font-semibold text-slate-800">{file.name}</span>
-                      <span className="text-[11px] text-slate-500">{(file.size / 1048576).toFixed(2)} MB</span>
+                      <CheckCircle2 aria-hidden="true" className="w-6 h-6 text-[#15803D]" />
+                      <span className="text-sm font-semibold text-tuklas-topbar break-all">{file.name}</span>
+                      <span className="text-sm text-slate-600">{(file.size / 1048576).toFixed(2)} MB</span>
                     </>
                   ) : (
                     <>
-                      <UploadCloud className="w-5 h-5 text-slate-400" />
-                      <span className="text-xs text-slate-600">Click to choose a PDF, DOCX or TXT file (max 25MB)</span>
+                      <UploadCloud aria-hidden="true" className="w-6 h-6 text-tuklas-primary" />
+                      <span className="text-sm font-semibold text-tuklas-topbar">Choose a PDF, DOCX or TXT file</span>
+                      <span className="text-sm text-slate-600">Up to 25 MB</span>
                     </>
                   )}
                 </label>
-                <input
-                  id="doc-file"
-                  ref={fileInput}
-                  type="file"
-                  accept=".pdf,.docx,.txt"
-                  onChange={handleFileChange}
-                  className="sr-only"
-                />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Scanned (image-only) PDFs cannot be read by the AI Tutor. Use a text-based PDF or a DOCX.
-                </p>
+                <p className="mt-1.5 text-sm text-slate-600">The AI Tutor cannot read a scanned PDF, which holds only pictures of pages.</p>
               </div>
-
               <div>
-                <label htmlFor="doc-title" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Display Title (optional)
-                </label>
-                <input
-                  id="doc-title"
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Defaults to the file name"
-                  className="w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <label htmlFor="doc-title" className={fieldLabel}>Name to show (optional)</label>
+                <input id="doc-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Leave empty to use the file name" className={field} />
               </div>
             </>
           ) : (
             <>
               <div>
-                <label htmlFor="note-title" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Note Title
-                </label>
-                <input
-                  id="note-title"
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Lesson Pacing & Misconception Alert"
-                  className="w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <label htmlFor="note-title" className={fieldLabel}>Note title</label>
+                <input id="note-title" type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Common mistakes with signs" className={field} />
               </div>
               <div>
-                <label htmlFor="note-body" className="block text-xs font-semibold text-slate-700 mb-1">
-                  Instructional Content
-                </label>
-                <textarea
-                  id="note-body"
-                  rows={4}
-                  required
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Explain steps, common traps, or discussion prompts. The AI Tutor can use this text."
-                  className="w-full text-xs sm:text-sm p-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <label htmlFor="note-body" className={fieldLabel}>Note</label>
+                <textarea id="note-body" rows={5} required value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Write the steps, common mistakes or questions to ask learners" className={textarea} />
               </div>
             </>
           )}
-
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={handleClose} disabled={busy}>
-              {result ? "Done" : "Cancel"}
-            </Button>
-            <Button type="submit" variant="primary" size="sm" disabled={busy}>
-              {busy ? (activeTab === "DOCUMENT" ? "Uploading & reading..." : "Saving...") : "Save Resource"}
-            </Button>
-          </div>
         </form>
-      </div>
-    </div>
+      </TabPanel>
+    </Dialog>
   );
 }

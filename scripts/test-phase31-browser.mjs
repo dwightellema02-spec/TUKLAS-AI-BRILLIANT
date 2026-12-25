@@ -45,6 +45,8 @@ const login = async (email) => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const r = await ctx.request.post(base + "/api/auth/login", { data: { email, password: "Tuklas2026!" } });
   if (!r.ok()) throw new Error("login failed " + email);
+  // production asks everyone to accept the privacy notice first (Phase 43); accept it for this demo account
+  await fetch(base + "/api/auth/accept-privacy", { method: "POST", headers: { Authorization: `Bearer ${(await r.json()).token}` } });
   return ctx;
 };
 

@@ -1,71 +1,126 @@
 import React, { useEffect, useState } from "react";
+import { ClipboardCheck } from "lucide-react";
+import { AssessmentRow, AssignedAssessment, AttemptSummary, CompletedAssessment } from "@/components/assessment/AssessmentCards";
+import { GuidelinesCard, SummaryCard, TeacherNoticeCard } from "@/components/assessment/AssessmentSideCards";
+import { PageBar, PageBarTitle } from "@/components/shared/shell/PageBar";
+import { PageState } from "@/components/ui/PageState";
+import { getData } from "@/lib/api/get-data";
 import { authFetch } from "@/lib/auth/auth-context";
-import { Button } from "@/components/ui/Button";
-import { ArrowLeft, ClipboardCheck, Loader2 } from "lucide-react";
+import { useStudentClasses } from "@/lib/classroom/use-student-classes";
+import { termText } from "@/lib/curriculum/skill-label";
 
-interface Row {
-  id: string; title: string; description?: string; type: string; itemCount: number; totalPoints: number; timeLimitMinutes?: number;
-  dueDate?: string; progress: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED"; attemptId?: string; scorePercent?: number; isPassed?: boolean; canStart: boolean; answersHidden: boolean;
-}
+const empty = "bg-white rounded-2xl border border-[#D9E2F5] shadow-card px-5 py-6 text-[15px] text-slate-600";
 
-const TYPE_TEXT: Record<string, string> = { PRE_TEST: "Pre-test", POST_TEST: "Post-test", DIAGNOSTIC: "Diagnostic", FORMATIVE: "Quiz", SUMMATIVE: "Test", PRACTICE: "Practice" };
-
+/** My Assessments: what the teacher assigned, what is finished, and the rules. */
 export default function StudentAssessmentsPage({ onNavigate }: { onNavigate?: (path: string) => void }) {
   const go = (p: string) => (onNavigate ? onNavigate(p) : (window.location.pathname = p));
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<AssessmentRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"assigned" | "completed">("assigned");
+  const [attempts, setAttempts] = useState<Record<string, AttemptSummary>>({});
+  const [term, setTerm] = useState("");
+  const { classes, assignments } = useStudentClasses();
+
+  const load = async () => {
+    setError(null);
+    try {
+      const res = await authFetch("/api/student/assessments");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Could not load your assessments");
+      const list: AssessmentRow[] = json.data || [];
+      setRows(list);
+      // When each finished one was taken, and for how long, is part of its result.
+      const finished = await Promise.all(list.filter((r) => r.progress === "COMPLETED" && r.attemptId).map((r) => getData<AttemptSummary>(`/api/student/assessments/attempts/${r.attemptId}`)));
+      setAttempts(Object.fromEntries(finished.filter((a): a is AttemptSummary => !!a).map((a) => [a.id, a])));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load your assessments");
+    }
+  };
 
   useEffect(() => {
-    (async () => {
-      try {
-        const res = await authFetch("/api/student/assessments");
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json.error || "Could not load your assessments");
-        setRows(json.data || []);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not load your assessments");
-      }
-    })();
+    load();
+    getData<any>("/api/student/learning-path").then((path) => setTerm(termText(path?.curriculum?.term)));
   }, []);
 
-  return (
-    <div className="min-h-[calc(100vh-140px)] bg-slate-50/70">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
-        <button type="button" onClick={() => go("/student")} className="text-xs font-bold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1 mb-4"><ArrowLeft className="w-3.5 h-3.5" /> Back to dashboard</button>
-        <h1 className="text-2xl font-black text-slate-900 mb-1 flex items-center gap-2"><ClipboardCheck className="w-6 h-6 text-teal-600" /> My assessments</h1>
-        <p className="text-sm text-slate-500 mb-6">Quizzes and tests your teacher has given to your class.</p>
+  const bar = <PageBar><PageBarTitle over={`Grade 7 Mathematics${term ? ` • DepEd MATATAG ${term}` : ""}`} title="Assessments" /></PageBar>;
+  if (error) return <>{bar}<PageState icon={<ClipboardCheck />} title="Your assessments could not be loaded" text={error} onRetry={load} /></>;
+  if (!rows) return <>{bar}<PageState loading title="Loading your assessments" /></>;
 
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        {!rows && !error && <p className="text-sm text-slate-500 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading…</p>}
-        {rows && rows.length === 0 && <p data-testid="no-assessments" className="text-sm text-slate-500 bg-white border border-slate-200 rounded-2xl p-5">Nothing has been assigned to you yet. If your teacher gave you a class code, join the class from your dashboard.</p>}
-        <ul className="space-y-3">
-          {(rows ?? []).map((r) => (
-            <li key={r.id} data-testid="assessment-row" className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-wider text-teal-700">{TYPE_TEXT[r.type] ?? r.type}</p>
-                  <h2 className="text-base font-black text-slate-900">{r.title}</h2>
-                  {r.description && <p className="text-xs text-slate-500 mt-0.5">{r.description}</p>}
-                  <p className="text-xs text-slate-500 mt-2">{r.itemCount} question{r.itemCount === 1 ? "" : "s"}{r.timeLimitMinutes ? ` · ${r.timeLimitMinutes} min` : ""}{r.dueDate ? ` · due ${new Date(r.dueDate).toLocaleDateString()}` : ""}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  {r.progress === "COMPLETED" && <p className="text-sm font-black text-slate-900">{r.scorePercent}%<span className="block text-[10px] font-bold text-slate-500">{r.isPassed ? "Passed" : "Not yet passed"}</span></p>}
-                </div>
-              </div>
-              <div className="mt-4 flex items-center gap-2">
-                {r.progress !== "COMPLETED" || r.canStart ? (
-                  <Button size="sm" variant="primary" data-testid="open-assessment" onClick={() => go(`/student/assessments/${r.id}`)} className="bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">
-                    {r.progress === "IN_PROGRESS" ? "Continue" : r.progress === "COMPLETED" ? "Try again" : "Start"}
-                  </Button>
-                ) : null}
-                {r.progress === "COMPLETED" && r.attemptId && (
-                  <Button size="sm" variant="outline" onClick={() => go(`/student/assessments/${r.id}?result=${r.attemptId}`)} className="text-xs font-bold">See result</Button>
+  const waiting = rows.filter((r) => r.progress !== "COMPLETED");
+  const completed = rows.filter((r) => r.progress === "COMPLETED");
+  const average = completed.length ? Math.round(completed.reduce((sum, r) => sum + (r.scorePercent ?? 0), 0) / completed.length) : null;
+  const teachers = [...new Set(classes.map((c) => c.teacherName).filter(Boolean))];
+  const noted = assignments.find((a) => a.description && a.state !== "COMPLETED") ?? assignments.find((a) => a.description);
+
+  const tabButton = (id: typeof tab, label: string, count: number) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      onClick={() => setTab(id)}
+      className={`-mb-px px-2 sm:px-3.5 pb-2.5 pt-1 border-b-[3px] text-[15px] sm:text-[17px] leading-tight ${tab === id ? "border-tuklas-primary text-tuklas-primary font-semibold" : "border-transparent text-slate-600 font-medium hover:text-tuklas-primary"}`}
+    >
+      {label}<span className="max-sm:hidden"> Assessments</span> ({count})
+    </button>
+  );
+  const heading = "text-lg sm:text-[19px] font-semibold text-tuklas-topbar";
+
+  return (
+    <div className="px-4 lg:px-6 xl:px-7 py-4 lg:py-6">
+      {bar}
+      <div className="max-w-[1480px] mx-auto grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-[28px] font-bold text-tuklas-topbar leading-tight">My Assessments</h1>
+          <p className="mt-1 text-[15px] sm:text-base text-slate-600">Complete the tests and quizzes your teacher assigned. Your teacher can see your results.</p>
+
+          <div role="tablist" aria-label="Assessments" className="mt-5 flex gap-1 border-b border-[#CFD9EF]">
+            {tabButton("assigned", "Assigned", waiting.length)}
+            {tabButton("completed", "Completed", completed.length)}
+          </div>
+
+          <div role="tabpanel" className="mt-5 space-y-6">
+            {tab === "assigned" && (
+              <section aria-label="Assigned Assessments">
+                <h2 className={heading}>Assigned Assessments</h2>
+                {rows.length === 0 ? (
+                  <p data-testid="no-assessments" className={`mt-3 ${empty}`}>Nothing has been assigned to you yet. If your teacher gave you a class code, join the class from your dashboard.</p>
+                ) : waiting.length === 0 ? (
+                  <p className={`mt-3 ${empty}`}>You are all caught up. No assessment is waiting for you.</p>
+                ) : (
+                  <ul className="mt-3 space-y-3.5">
+                    {waiting.map((r) => <AssignedAssessment key={r.id} row={r} onOpen={() => go(`/student/assessments/${r.id}`)} />)}
+                  </ul>
                 )}
-                {r.progress === "COMPLETED" && !r.canStart && <span className="text-[11px] text-slate-500">Taken once only</span>}
-              </div>
-            </li>
-          ))}
-        </ul>
+              </section>
+            )}
+            {(tab === "completed" || completed.length > 0) && (
+              <section aria-label="Completed Assessments">
+                <h2 className={heading}>Completed Assessments</h2>
+                {completed.length === 0 ? (
+                  <p className={`mt-3 ${empty}`}>You have not finished an assessment yet.</p>
+                ) : (
+                  <ul className="mt-3 space-y-3.5">
+                    {completed.map((r) => (
+                      <CompletedAssessment key={r.id} row={r} attempt={attempts[r.attemptId ?? ""]} onOpen={() => go(`/student/assessments/${r.id}`)} onResult={() => go(`/student/assessments/${r.id}?result=${r.attemptId}`)} />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-5 min-w-0">
+          <GuidelinesCard teacher={teachers.length === 1 ? teachers[0] : undefined} />
+          <TeacherNoticeCard
+            note={
+              noted
+                ? { text: noted.description!, teacher: classes.find((c) => c.name === noted.classroomName)?.teacherName, about: `About “${noted.title}” • ${noted.classroomName}` }
+                : null
+            }
+          />
+          <SummaryCard completed={completed.length} average={average} pending={waiting.length} />
+        </div>
       </div>
     </div>
   );

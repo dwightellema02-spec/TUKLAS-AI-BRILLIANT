@@ -1,73 +1,47 @@
 import React from "react";
-import { Sparkles, MessageSquare, Lightbulb, ArrowRight, HelpCircle, BookOpen } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { ArrowRight, Headphones, Lightbulb } from "lucide-react";
+import { Panel } from "@/components/ui/Panel";
 import type { QuickHelpTopicDTO } from "@/lib/dashboard/student-dashboard-types";
 
-export interface NeedHelpSectionProps {
-  topics: QuickHelpTopicDTO[];
-  onSelectTopic: (topic: QuickHelpTopicDTO) => void;
-  onOpenGeneralChat: () => void;
-}
-
-export function NeedHelpSection({
-  topics,
-  onSelectTopic,
-  onOpenGeneralChat,
-}: NeedHelpSectionProps) {
+/** "Need Help?" card with the robot. */
+export function NeedHelpCard({ onOpenChat }: { onOpenChat: () => void }) {
   return (
-    <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-blue-950 text-white rounded-3xl p-6 sm:p-8 shadow-md relative overflow-hidden mb-8">
-      {/* Decorative ambient gradients */}
-      <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-64 h-64 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="relative z-10 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-300 bg-teal-950/60 px-2.5 py-0.5 rounded-full border border-teal-800/60">
-              <Sparkles className="w-3.5 h-3.5 text-teal-300" />
-              Tuklas AI Learning Companion
-            </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              Need Help with Mathematics?
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
-              Stuck on integers or want a step-by-step hint? Ask Tuklas AI for friendly explanations, visual diagrams, or real-life examples.
-            </p>
-          </div>
-
-          <Button
-            variant="primary"
-            size="md"
-            onClick={onOpenGeneralChat}
-            className="gap-2 bg-gradient-to-r from-teal-500 to-blue-500 hover:from-teal-400 hover:to-blue-400 text-slate-950 font-black shadow-md shrink-0"
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>Ask Tuklas AI</span>
-          </Button>
-        </div>
-
-        {/* Quick Question Chips */}
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-200 block mb-2.5">
-            Quick Inquiries (1-Click Explanations):
-          </span>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {topics.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => onSelectTopic(item)}
-                className="text-left p-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 transition-all text-xs text-slate-200 hover:text-white flex items-center justify-between gap-2 group backdrop-blur-xs"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Lightbulb className="w-4 h-4 text-amber-300 shrink-0 group-hover:scale-110 transition-transform" />
-                  <span className="font-medium line-clamp-1">{item.topic}</span>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-colors shrink-0" />
-              </button>
-            ))}
-          </div>
+    <section id="ai-tutor" aria-labelledby="need-help" className="scroll-mt-24 h-full rounded-2xl border border-[#C5D5F7] shadow-card bg-gradient-to-br from-[#DCE7FF] to-[#BBD0FB] px-4 sm:px-5 pt-4 flex flex-col overflow-hidden">
+      <h2 id="need-help" className="flex items-center gap-2.5 text-[17px] sm:text-lg font-bold text-tuklas-topbar">
+        <Headphones aria-hidden="true" className="w-[22px] h-[22px]" />
+        Need Help?
+      </h2>
+      <div className="flex-1 flex items-end gap-3 mt-2">
+        <img src="/images/tuklas-ai-robot.png" alt="" aria-hidden="true" className="w-[96px] 2xl:w-[112px] h-auto shrink-0 object-contain" />
+        <div className="flex-1 min-w-0 self-center pb-4 flex flex-col sm:flex-row md:flex-col 2xl:flex-row items-start sm:items-center md:items-start 2xl:items-center gap-3">
+          <p className="relative bg-white rounded-xl px-3.5 py-2.5 text-[13px] text-slate-700 leading-snug flex-1 before:content-[''] before:absolute before:-left-2 before:top-4 before:border-y-[7px] before:border-y-transparent before:border-r-[9px] before:border-r-white">
+            <span className="block font-bold text-tuklas-topbar">Ask Tuklas AI Tutor!</span>
+            Get hints, ask questions, and learn step-by-step.
+          </p>
+          <button type="button" onClick={onOpenChat} className="h-10 px-4 rounded-full bg-tuklas-navy-btn hover:bg-tuklas-topbar text-white text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+            Chat Now <ArrowRight aria-hidden="true" className="w-4 h-4" />
+          </button>
         </div>
       </div>
-    </div>
+    </section>
+  );
+}
+
+/** One-click questions that open the tutor with the topic already filled in. */
+export function QuickHelpTopics({ topics, onSelectTopic }: { topics: QuickHelpTopicDTO[]; onSelectTopic: (topic: QuickHelpTopicDTO) => void }) {
+  if (topics.length === 0) return null;
+  return (
+    <Panel icon={<Lightbulb />} title="Quick Questions for the AI Tutor" className="h-full">
+      <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+        {topics.map((t) => (
+          <li key={t.id}>
+            <button type="button" onClick={() => onSelectTopic(t)} className="w-full h-full text-left px-3.5 py-3 rounded-xl border border-[#D5DFF5] bg-[#F5F8FF] hover:border-tuklas-accent-blue text-sm font-medium text-tuklas-topbar flex items-center justify-between gap-2">
+              <span>{t.topic}</span>
+              <ArrowRight aria-hidden="true" className="w-4 h-4 text-tuklas-accent-blue shrink-0" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }

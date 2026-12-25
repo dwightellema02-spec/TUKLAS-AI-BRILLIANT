@@ -88,6 +88,7 @@ export const ADAPTIVE_CONFIG = {
 
 ### Rule Priority Hierarchy
 1. **Rule 1 (Insufficient Data):** If total attempts < 3 $\rightarrow$ `INSUFFICIENT_EVIDENCE`.
+   *Phase 52:* when the learner has a Rapid Mathematics Assessment (RMA) record in an active class, the starting level follows it (`RULE_RMA_STARTING_POINT`): a known classification decides (Not/Low Proficient and Nearly Proficient start at EASY, Proficient/Highly Proficient at MEDIUM); without one, the score percentage does (Tuklas's own cut-offs: below 50% and 50–74% EASY, 75% and above MEDIUM, see `src/config/rma.ts`). A skill whose competency the class's RMA results marked as weak always starts EASY. From the third attempt on, the learner's own practice decides and the RMA record is ignored.
 2. **Rule 2 (Prerequisite Gap):** If `PREREQUISITE_GAP` is detected or prerequisite accuracy < 50% $\rightarrow$ `REVIEW_PREREQUISITE`.
 3. **Rule 3 (Conceptual Remediation):** If accuracy < 60% and repeated sign error or conceptual gap exists $\rightarrow$ `REMEDIATE`.
 4. **Rule 4 (Easier Practice):** If accuracy < 60% without systemic misconception $\rightarrow$ `PRACTICE_EASIER`.

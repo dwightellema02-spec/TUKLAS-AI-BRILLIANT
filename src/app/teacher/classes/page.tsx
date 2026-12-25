@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { useAuth, authFetch } from "@/lib/auth/auth-context";
-import { TeacherNav } from "@/components/teacher";
-import { Button } from "@/components/ui/Button";
-import { GraduationCap, Users, ArrowRight, BookOpen, Loader2 } from "lucide-react";
+import { ArrowRight, GraduationCap, Plus } from "lucide-react";
+import { authFetch } from "@/lib/auth/auth-context";
+import { StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
+import { PageState } from "@/components/ui/PageState";
+import { Panel } from "@/components/ui/Panel";
+import { btnOutline, btnPrimary, field, fieldLabel, noteError, selectField } from "@/components/ui/styles";
 import type { ClassSummaryDTO } from "@/lib/teacher/teacher-types";
 
 export interface TeacherClassesPageProps {
@@ -10,7 +12,6 @@ export interface TeacherClassesPageProps {
 }
 
 export default function TeacherClassesPage({ onNavigate }: TeacherClassesPageProps) {
-  const { user } = useAuth();
   const [classes, setClasses] = useState<ClassSummaryDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,110 +66,74 @@ export default function TeacherClassesPage({ onNavigate }: TeacherClassesPagePro
     }
   };
 
+  if (loading && classes.length === 0) return <PageState loading title="Loading your classes" />;
+
   return (
-    <div className="min-h-[calc(100vh-140px)] bg-slate-50/70">
-      <TeacherNav currentTab="classes" onNavigate={handleNav} />
+    <StaffPage>
+      <StaffHead title="Classes" text="Open a class to see its learners, RMA results, lesson access, assignments and skill mastery." />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6 space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            Assigned Classes
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
-            View student enrollments, curricular progress, and mastery across your authorized classroom sections.
-          </p>
-        </div>
-
-        <form onSubmit={handleCreate} data-testid="create-class-form" className="bg-white rounded-2xl border border-slate-200 p-4 mb-6 flex flex-col sm:flex-row gap-3 sm:items-end">
-          <div className="flex-1">
-            <label htmlFor="new-class-name" className="text-xs font-bold text-slate-700 block mb-1">New class name</label>
-            <input id="new-class-name" required minLength={2} maxLength={80} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Grade 7 - Rizal" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+      <Panel icon={<Plus />} title="Create a class" className="mt-5">
+        <form onSubmit={handleCreate} data-testid="create-class-form" className="flex flex-col sm:flex-row sm:items-end gap-3.5">
+          <div className="flex-1 max-w-xl">
+            <label htmlFor="new-class-name" className={fieldLabel}>New class name</label>
+            <input id="new-class-name" required minLength={2} maxLength={80} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Grade 7 - Rizal" className={field} />
           </div>
-          <div>
-            <label htmlFor="new-class-grade" className="text-xs font-bold text-slate-700 block mb-1">Grade</label>
-            <select id="new-class-grade" value={newGrade} onChange={(e) => setNewGrade(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          <div className="sm:w-28">
+            <label htmlFor="new-class-grade" className={fieldLabel}>Grade</label>
+            <select id="new-class-grade" value={newGrade} onChange={(e) => setNewGrade(e.target.value)} className={selectField}>
               {[7, 8, 9, 10, 11, 12].map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
           </div>
-          <Button type="submit" variant="primary" size="sm" disabled={creating} className="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs">
-            {creating ? "Creating..." : "Create class"}
-          </Button>
-          {createError && <p role="alert" className="text-xs text-red-600 sm:basis-full">{createError}</p>}
+          <button type="submit" disabled={creating} className={btnPrimary}>{creating ? "Creating..." : "Create class"}</button>
         </form>
+        {createError && <p role="alert" className={`${noteError} mt-3`}>{createError}</p>}
+      </Panel>
 
-        {loading && (
-          <div className="py-24 text-center">
-            <Loader2 className="w-8 h-8 animate-spin text-teal-600 mx-auto mb-2" />
-            <p className="text-xs font-bold text-slate-700">Loading classroom sections...</p>
-          </div>
-        )}
+      {error && (
+        <div role="alert" className={`${noteError} mt-5 flex flex-wrap items-center justify-between gap-3`}>
+          <span>{error}</span>
+          <button type="button" onClick={fetchClasses} className={btnOutline}>Try again</button>
+        </div>
+      )}
 
-        {error && (
-          <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700 mb-6">
-            {error}
-          </div>
-        )}
+      {!error && classes.length === 0 && (
+        <div className="mt-5 bg-white rounded-2xl border border-[#D9E2F5] shadow-card px-6 py-12 text-center">
+          <span aria-hidden="true" className="mx-auto w-12 h-12 rounded-full bg-[#E7EEFD] text-tuklas-primary flex items-center justify-center"><GraduationCap className="w-6 h-6" /></span>
+          <p className="mt-3 text-base font-bold text-tuklas-topbar">You have no class yet</p>
+          <p className="mt-1 text-sm text-slate-600">Create one above. You will get a class code to give to your learners.</p>
+        </div>
+      )}
 
-        {!loading && classes.length === 0 && (
-          <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center max-w-md mx-auto shadow-xs">
-            <GraduationCap className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-            <h3 className="text-sm font-bold text-slate-900">No classes assigned</h3>
-            <p className="text-xs text-slate-500 mt-1">
-              No classes are currently assigned to your account.
-            </p>
-          </div>
-        )}
-
-        {!loading && classes.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {classes.map((cls) => (
-              <div
-                key={cls.id}
-                onClick={() => handleNav(`/teacher/classes/${cls.id}`)}
-                className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-xs hover:border-teal-300 hover:shadow-xs transition-all cursor-pointer group space-y-4"
+      {classes.length > 0 && (
+        <ul className="mt-5 grid gap-5 md:grid-cols-2 min-[1400px]:grid-cols-3">
+          {classes.map((cls) => (
+            <li key={cls.id}>
+              <a
+                href={`/teacher/classes/${cls.id}`}
+                onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); handleNav(`/teacher/classes/${cls.id}`); }}
+                className="group block h-full bg-white rounded-2xl border border-[#D9E2F5] shadow-card p-5 hover:border-tuklas-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tuklas-primary"
               >
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-100">
-                      S.Y. {cls.schoolYear}
-                    </span>
-                    <h2 className="text-lg font-black text-slate-900 group-hover:text-teal-700 transition-colors">
-                      {cls.name}
-                    </h2>
-                  </div>
-
-                  <div className="w-10 h-10 rounded-2xl bg-slate-50 text-slate-600 flex items-center justify-center group-hover:bg-teal-50 group-hover:text-teal-600 transition-colors">
-                    <GraduationCap className="w-5 h-5" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 py-2 border-y border-slate-100 text-center">
-                  <div>
-                    <span className="text-xs text-slate-400 block">Students</span>
-                    <span className="text-base font-black text-slate-900">{cls.totalStudents}</span>
-                  </div>
-                  <div>
-                    <span className="text-xs text-slate-400 block">Active</span>
-                    <span className="text-base font-black text-emerald-600">{cls.activeStudents}</span>
-                  </div>
-                  <div>
-                    <span className="text-xs text-slate-400 block">Avg Progress</span>
-                    <span className="text-base font-black text-blue-600">{cls.averageProgress}%</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-xs pt-1">
-                  <span className="text-slate-500 font-medium">Grade {cls.gradeLevel} {cls.subject}</span>
-                  <span className="text-teal-700 font-bold group-hover:underline flex items-center gap-1">
-                    Open Class
-                    <ArrowRight className="w-3.5 h-3.5" />
+                <span className="flex items-start gap-3.5">
+                  <span aria-hidden="true" className="w-11 h-11 shrink-0 rounded-xl bg-[#DDE9FE] text-tuklas-primary flex items-center justify-center"><GraduationCap className="w-[22px] h-[22px]" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-lg font-bold text-tuklas-topbar leading-snug group-hover:text-tuklas-primary">{cls.name}</span>
+                    <span className="block text-sm text-slate-600">Grade {cls.gradeLevel} {cls.subject} • S.Y. {cls.schoolYear}</span>
                   </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+                </span>
+                <span className="mt-4 grid grid-cols-3 gap-2.5">
+                  {[["Learners", cls.totalStudents], ["Active", cls.activeStudents], ["Average progress", `${cls.averageProgress}%`]].map(([label, value]) => (
+                    <span key={label} className="rounded-xl border border-[#D9E2F5] bg-[#F8FAFF] px-3 py-2.5">
+                      <span className="block text-xl font-bold text-tuklas-topbar leading-tight">{value}</span>
+                      <span className="block text-[13px] text-slate-600">{label}</span>
+                    </span>
+                  ))}
+                </span>
+                <span className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-tuklas-primary group-hover:underline">Open class<ArrowRight aria-hidden="true" className="w-4 h-4" /></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </StaffPage>
   );
 }

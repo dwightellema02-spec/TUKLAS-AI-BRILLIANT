@@ -1,28 +1,19 @@
 import React, { useState, useEffect } from "react";
-import { useAuth } from "@/lib/auth/auth-context";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { groupSkillsByUnit } from "@/lib/curriculum/skill-label";
+import { BookOpen, FileUp, ListChecks } from "lucide-react";
+import { StaffHead, StaffPage } from "@/components/shared/shell/StaffPage";
+import { ObjectiveList } from "@/components/teacher/lessons/ObjectiveList";
+import { SkillPicker } from "@/components/teacher/lessons/SkillPicker";
 import { MathAuthorizationNotice, useMathAuthorization } from "@/components/teacher/MathAuthorizationNotice";
-import {
-  BookOpen,
-  ArrowLeft,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-  Sparkles,
-  Save,
-} from "lucide-react";
+import { PageState } from "@/components/ui/PageState";
+import { Panel } from "@/components/ui/Panel";
+import { btnOutline, btnPrimary, field, fieldLabel, noteError, noteOk, selectField, textarea } from "@/components/ui/styles";
+import { sectionType } from "@/lib/lessons/section-types";
 
 export interface TeacherNewLessonPageProps {
   onNavigate?: (path: string) => void;
 }
 
 export default function TeacherNewLessonPage({ onNavigate }: TeacherNewLessonPageProps) {
-  const { user } = useAuth();
   const mathAuth = useMathAuthorization();
   const blockedByAuth = mathAuth.loaded && !mathAuth.canAuthorMathematics; // the server enforces this; the page only explains it
   const [curriculum, setCurriculum] = useState<any[]>([]);
@@ -148,312 +139,123 @@ export default function TeacherNewLessonPage({ onNavigate }: TeacherNewLessonPag
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to create lesson");
+        setError(data.error || "The lesson could not be created.");
         setSaving(false);
         return;
       }
 
-      // Redirect directly to the full editor studio for this new lesson
+      // the lesson editor opens, where the sections are written
       handleNav(`/teacher/lessons/${data.data.id}/edit`);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Error creating lesson");
+      setError(err instanceof Error ? err.message : "The lesson could not be created.");
       setSaving(false);
     }
   };
 
   const units = (curriculum[0]?.grades?.[0]?.terms ?? []).flatMap((t: any) => (t.units ?? []).map((u: any) => ({ ...u, termName: t.name })));
 
+  if (loadingMeta) return <PageState loading title="Opening the form…" />;
+
   return (
-    <div className="py-8 sm:py-12 bg-slate-50 min-h-[calc(100vh-140px)]">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6">
-        {/* Navigation Breadcrumb */}
-        <div className="mb-6">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleNav("/teacher/lessons")}
-            className="gap-2 text-slate-600"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to Lessons</span>
-          </Button>
-        </div>
+    <StaffPage>
+      <MathAuthorizationNotice auth={mathAuth} />
+      <StaffHead
+        crumbs={[{ label: "Dashboard", path: "/teacher" }, { label: "Lessons", path: "/teacher/lessons" }, { label: "New Lesson" }]}
+        onNavigate={handleNav}
+        title="New Lesson"
+        text="Fill in the form, or start from a Word or PDF file. The lesson stays a draft until you publish it."
+      />
 
-        <MathAuthorizationNotice auth={mathAuth} />
-
-        {/* Phase 45: import from a document */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs mb-6" data-testid="import-card">
-          <h2 className="text-sm font-bold text-slate-900">Start from a document</h2>
-          <p className="text-xs text-slate-500 mt-1 mb-4">
-            Upload a Word, PDF or text file of the lesson. You get a <b>draft</b> to review and edit: nothing is published, and the document's own wording is kept.
-            Answer keys are never imported. Questions are not created from the document; add them in the studio.
-          </p>
-          <form onSubmit={handleImport} className="space-y-3">
-            <input
-              type="file"
-              data-testid="import-file"
-              aria-label="Lesson document"
-              accept=".docx,.pdf,.txt"
-              onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-semibold"
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <select
-                aria-label="Unit for the imported lesson"
-                value={importUnitId || selectedUnitId}
-                onChange={(e) => setImportUnitId(e.target.value)}
-                className="text-sm px-3 py-2 rounded-xl border border-slate-300 bg-white"
-              >
-                {units.map((u: any) => (
-                  <option key={u.id} value={u.id}>{u.termName} · {u.name || u.title}</option>
-                ))}
-              </select>
-              <input
-                type="text"
-                aria-label="Lesson title (optional)"
-                value={importTitle}
-                onChange={(e) => setImportTitle(e.target.value)}
-                placeholder="Lesson title (optional; the document's own title is used)"
-                className="text-sm px-3 py-2 rounded-xl border border-slate-300"
-              />
-            </div>
-            <label className="flex items-start gap-2 text-xs text-slate-600">
-              <input type="checkbox" data-testid="import-attach" checked={importAttach} onChange={(e) => setImportAttach(e.target.checked)} className="mt-0.5" />
-              <span>Also keep the document with the lesson so the AI tutor can use it to help students. (An answer key in it stays hidden from students.)</span>
-            </label>
-            <Button type="submit" variant="primary" size="sm" disabled={importing || !importFile || blockedByAuth}>
-              {importing ? "Importing..." : "Import draft"}
-            </Button>
-          </form>
-          {importError && (
-            <div role="alert" className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700" data-testid="import-error">{importError}</div>
-          )}
-          {importResult && (
-            <div className="mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-slate-700 space-y-2" data-testid="import-result">
-              <p className="font-semibold text-emerald-800">Draft created: {importResult.title} ({importResult.blocks.length} section{importResult.blocks.length === 1 ? "" : "s"})</p>
-              <ul className="list-disc pl-5">
-                {importResult.blocks.map((b: any) => (<li key={b.id}>{b.title} <span className="text-slate-400">({b.type.toLowerCase()})</span></li>))}
-              </ul>
-              {importResult.skipped.length > 0 && (
-                <div data-testid="import-skipped"><b>Left out:</b> {importResult.skipped.map((s: any) => `${s.title} (${s.reason})`).join(" ")}</div>
-              )}
-              {importResult.warnings.length > 0 && (
-                <div data-testid="import-warnings"><b>Please check:</b>
-                  <ul className="list-disc pl-5">{importResult.warnings.map((w: string, i: number) => (<li key={i}>{w}</li>))}</ul>
-                </div>
-              )}
-              {importResult.attached && <p data-testid="import-attached">The document is attached to the lesson for the AI tutor.</p>}
-              <Button variant="primary" size="sm" onClick={() => handleNav(`/teacher/lessons/${importResult.lessonId}/edit`)}>Open in the editor</Button>
-            </div>
-          )}
-        </div>
-
-        {/* Form Card */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs">
-          <div className="flex items-center gap-3 mb-6 pb-6 border-b border-slate-100">
-            <div className="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
-              <BookOpen className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Create New Lesson</h1>
-                <Badge variant="secondary">Draft</Badge>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Teacher Content Studio • Grade 7 MATATAG Mathematics
-              </p>
-            </div>
-          </div>
-
-          {error && (
-            <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Basic Information */}
+      <div className="mt-4 xl:mt-5 grid grid-cols-1 gap-4 xl:gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-start">
+        <form onSubmit={handleSubmit} className="space-y-4 xl:space-y-5 min-w-0">
+          <Panel icon={<BookOpen />} title="Lesson Details">
             <div className="space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                1. Lesson Information
-              </h2>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Lesson Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Multiplication of Integers: Sign Rules & Properties"
-                  className="w-full text-sm px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <label htmlFor="lesson-title" className={fieldLabel}>Lesson title</label>
+                <input id="lesson-title" type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Multiplication of Integers: Sign Rules & Properties" className={field} />
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Description / Overview
-                </label>
-                <textarea
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="A concise summary of what students will explore and master in this lesson."
-                  className="w-full text-sm p-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <label htmlFor="lesson-description" className={fieldLabel}>Description</label>
+                <textarea id="lesson-description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What learners will do in this lesson" className={textarea} />
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_180px] gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Curriculum Unit *
-                  </label>
-                  <select
-                    aria-label="Unit for the new lesson"
-                    value={selectedUnitId}
-                    onChange={(e) => setSelectedUnitId(e.target.value)}
-                    required
-                    className="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {units.map((u: any) => (
-                      <option key={u.id} value={u.id}>
-                        {u.termName} · Unit {u.sequenceOrder}: {u.title}
-                      </option>
-                    ))}
+                  <label htmlFor="lesson-unit" className={fieldLabel}>Unit</label>
+                  <select id="lesson-unit" aria-label="Unit for the new lesson" value={selectedUnitId} onChange={(e) => setSelectedUnitId(e.target.value)} required className={selectField}>
+                    {units.map((u: any) => <option key={u.id} value={u.id}>{u.termName} · Unit {u.sequenceOrder}: {u.title}</option>)}
                   </select>
                 </div>
-
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Estimated Time (Minutes)
-                  </label>
-                  <input
-                    type="number"
-                    min={5}
-                    max={120}
-                    value={estimatedMinutes}
-                    onChange={(e) => setEstimatedMinutes(parseInt(e.target.value) || 20)}
-                    className="w-full text-sm px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                  <label htmlFor="lesson-minutes" className={fieldLabel}>Time in minutes</label>
+                  <input id="lesson-minutes" type="number" min={5} max={120} value={estimatedMinutes} onChange={(e) => setEstimatedMinutes(parseInt(e.target.value) || 20)} className={field} />
                 </div>
               </div>
+              <ObjectiveList objectives={objectives} draft={newObjective} onDraft={setNewObjective} onAdd={handleAddObjective} onRemove={handleRemoveObjective} />
             </div>
+          </Panel>
 
-            {/* Learning Objectives */}
-            <div className="space-y-4 pt-4 border-t border-slate-100">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                2. Learning Objectives
-              </h2>
+          <Panel icon={<ListChecks />} title="Skills" action={<span className="text-sm text-slate-600">{selectedSkillIds.length} chosen</span>}>
+            <p className="mb-3 text-sm text-slate-600">Tick the skills this lesson teaches. Mastery is measured on them.</p>
+            <SkillPicker skills={skillsList} chosen={selectedSkillIds} onToggle={toggleSkill} unitId={selectedUnitId} />
+          </Panel>
 
-              <div className="space-y-2">
-                {objectives.map((obj, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-xs"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-md bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-[10px]">
-                        {idx + 1}
-                      </span>
-                      <span className="text-slate-800 font-medium">{obj}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveObjective(idx)}
-                      className="text-slate-400 hover:text-red-600 p-1"
-                      aria-label="Remove objective"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
+          {error && <p role="alert" className={noteError}>{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2.5">
+            <button type="button" onClick={() => handleNav("/teacher/lessons")} className={btnOutline}>Cancel</button>
+            <button type="submit" disabled={saving || !title.trim() || blockedByAuth} className={btnPrimary}>{saving ? "Creating…" : "Create Lesson"}</button>
+          </div>
+        </form>
 
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newObjective}
-                  onChange={(e) => setNewObjective(e.target.value)}
-                  placeholder="Add specific learning objective..."
-                  className="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAddObjective}
-                  className="gap-1 text-xs"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add</span>
-                </Button>
-              </div>
+        <Panel icon={<FileUp />} title="Start from a Document" testId="import-card" className="max-xl:order-first">
+          <p className="text-sm text-slate-600 leading-relaxed">Upload a Word, PDF or text file of the lesson. You get a draft in the document's own words, to check and edit. Answer keys are left out, and questions are not created from the file.</p>
+          <form onSubmit={handleImport} className="mt-4 space-y-4">
+            <div>
+              <label htmlFor="import-file" className={fieldLabel}>Lesson document</label>
+              <input
+                id="import-file"
+                type="file"
+                data-testid="import-file"
+                accept=".docx,.pdf,.txt"
+                onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
+                className="block w-full rounded-lg border border-[#C9D3EA] bg-white p-1.5 text-sm text-slate-700 file:mr-3 file:min-h-[34px] file:cursor-pointer file:rounded-md file:border-0 file:bg-[#E7EEFD] file:px-3.5 file:text-sm file:font-semibold file:text-tuklas-primary"
+              />
             </div>
-
-            {/* Target Skills */}
-            <div className="space-y-4 pt-4 border-t border-slate-100">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                3. Associated MATATAG Skills
-              </h2>
-
-              <div className="space-y-4">
-                {groupSkillsByUnit(skillsList).map((group) => (
-                  <div key={group.key} className="space-y-2" data-testid="skill-group">
-                    <p className="text-[11px] font-bold text-slate-500">{group.label}</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {group.skills.map((skill: any) => {
-                        const isChecked = selectedSkillIds.includes(skill.id);
-                        return (
-                          <div
-                            key={skill.id}
-                            role="checkbox"
-                            aria-checked={isChecked}
-                            tabIndex={0}
-                            onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSkill(skill.id); } }}
-                            onClick={() => toggleSkill(skill.id)}
-                            className={`p-3 rounded-xl border cursor-pointer text-xs flex items-center justify-between transition-colors ${
-                              isChecked
-                                ? "bg-blue-50/70 border-blue-500 text-blue-900 font-semibold"
-                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-                            }`}
-                          >
-                            <span>{skill.title}</span>
-                            <span className="text-[10px] text-slate-400">Diff {skill.difficulty?.toFixed(1)}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <div>
+              <label htmlFor="import-unit" className={fieldLabel}>Unit</label>
+              <select id="import-unit" aria-label="Unit for the imported lesson" value={importUnitId || selectedUnitId} onChange={(e) => setImportUnitId(e.target.value)} className={selectField}>
+                {units.map((u: any) => <option key={u.id} value={u.id}>{u.termName} · {u.name || u.title}</option>)}
+              </select>
             </div>
-
-            {/* Actions */}
-            <div className="pt-6 border-t border-slate-100 flex items-center justify-between">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => handleNav("/teacher/lessons")}
-              >
-                Cancel
-              </Button>
-
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={saving || !title.trim() || blockedByAuth}
-                className="gap-2"
-              >
-                <Save className="w-4 h-4" />
-                <span>{saving ? "Saving Draft..." : "Create Lesson & Open Studio"}</span>
-              </Button>
+            <div>
+              <label htmlFor="import-title" className={fieldLabel}>Lesson title (optional)</label>
+              <input id="import-title" type="text" value={importTitle} onChange={(e) => setImportTitle(e.target.value)} placeholder="Leave empty to use the document's title" className={field} />
             </div>
+            <label className="flex items-start gap-2.5 text-sm text-slate-800">
+              <input type="checkbox" data-testid="import-attach" checked={importAttach} onChange={(e) => setImportAttach(e.target.checked)} className="mt-0.5 w-[18px] h-[18px] shrink-0 accent-tuklas-primary" />
+              <span>Keep the document with the lesson, so the AI Tutor can use it to help learners. An answer key in it stays hidden from them.</span>
+            </label>
+            <button type="submit" disabled={importing || !importFile || blockedByAuth} className={btnPrimary}>{importing ? "Importing…" : "Import Draft"}</button>
           </form>
-        </div>
+          {importError && <p role="alert" data-testid="import-error" className={`${noteError} mt-4`}>{importError}</p>}
+          {importResult && (
+            <div data-testid="import-result" className={`${noteOk} mt-4 space-y-2.5`}>
+              <p className="font-bold">Draft created: {importResult.title} ({importResult.blocks.length} section{importResult.blocks.length === 1 ? "" : "s"})</p>
+              <ul className="list-disc pl-5 text-slate-800 space-y-0.5">
+                {importResult.blocks.map((b: any) => <li key={b.id}>{b.title} <span className="text-slate-600">({sectionType(b.type).name})</span></li>)}
+              </ul>
+              {importResult.skipped.length > 0 && <p data-testid="import-skipped" className="text-slate-800"><b>Left out:</b> {importResult.skipped.map((s: any) => `${s.title} (${s.reason})`).join(" ")}</p>}
+              {importResult.warnings.length > 0 && (
+                <div data-testid="import-warnings" className="text-slate-800">
+                  <b>Please check:</b>
+                  <ul className="list-disc pl-5">{importResult.warnings.map((w: string, i: number) => <li key={i}>{w}</li>)}</ul>
+                </div>
+              )}
+              {importResult.attached && <p data-testid="import-attached" className="text-slate-800">The document is attached to the lesson for the AI Tutor.</p>}
+              <button type="button" onClick={() => handleNav(`/teacher/lessons/${importResult.lessonId}/edit`)} className={btnPrimary}>Open in the editor</button>
+            </div>
+          )}
+        </Panel>
       </div>
-    </div>
+    </StaffPage>
   );
 }

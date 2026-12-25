@@ -343,6 +343,9 @@ export interface SeedDataStore {
   assignments: any[];
   /** Phase 39: teacher lesson openings (mirror of the LessonUnlock table). */
   lessonUnlocks: Array<{ id: string; classroomId: string; lessonId: string; studentId: string; createdById: string; createdAt: Date }>;
+  /** Phase 52: RMA results and class focus competencies (mirrors of the RmaResult and RmaClassFocus tables). */
+  rmaResults: any[];
+  rmaClassFocus: any[];
   /** Phase 22: extracted document/note chunks (in-memory fallback mirror of the ResourceChunk table). */
   resourceChunks: Array<import("./documents/types").StoredChunk>;
 }
@@ -1721,6 +1724,8 @@ export const fallbackStore: SeedDataStore = {
   ],
   resourceChunks: [],
   lessonUnlocks: [],
+  rmaResults: [],
+  rmaClassFocus: [],
   assignments: [
     {
       id: "asg_01",

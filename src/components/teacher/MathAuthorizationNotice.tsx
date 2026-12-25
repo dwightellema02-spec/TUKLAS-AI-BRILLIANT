@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
+import { noteWarn } from "@/components/ui/styles";
 
 export interface MathAuthorization {
   loaded: boolean;
@@ -27,11 +28,11 @@ export function useMathAuthorization(): MathAuthorization {
 export function MathAuthorizationNotice({ auth }: { auth: MathAuthorization }) {
   if (!auth.loaded || auth.canAuthorMathematics) return null;
   return (
-    <div role="status" data-testid="math-auth-notice" className="mb-6 flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-      <div>
+    <div role="status" data-testid="math-auth-notice" className={`${noteWarn} mb-4 flex gap-3`}>
+      <ShieldAlert aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
+      <div className="min-w-0">
         <p className="font-bold">Mathematics authorization required</p>
-        <p className="mt-1">
+        <p className="mt-0.5">
           Only Mathematics teachers verified by an administrator can create, import, edit, publish or add videos to Mathematics lessons (Grades 7 to 10).
           You can still read lessons and the question bank. Ask an administrator to verify your Mathematics assignment.
         </p>
