@@ -136,6 +136,7 @@ check(reg.ok(), "student registered");
   await sp.goto(base + "/student/assessments");
   const pre = sp.getByTestId("assessment-row").filter({ hasText: "Pre " + run });
   await pre.getByTestId("open-assessment").click();
+  await sp.getByTestId("begin-assessment").waitFor(); // the intro has loaded
   check(/1 minutes?/.test(await sp.locator("body").innerText()), "the intro states the time limit");
   await sp.clock.install();
   await sp.getByTestId("begin-assessment").click();
