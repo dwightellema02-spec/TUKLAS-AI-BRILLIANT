@@ -1,7 +1,13 @@
 # Phase 55 - The new design of every screen
 
-Goal (owner): make the app look like the "System Overview & Screen Guide" (9 mockups) and the UI starter kit, without changing what the
-app does. No server route, database table, sign-in rule or learning rule was changed. Nothing was deployed or merged into `main`.
+Goal (owner): make the app look like the "System Overview & Screen Guide" (9 mockups) and the UI starter kit, and keep the way Tuklas
+works. No server route, database table, sign-in rule or learning rule was changed. The owner agreed to merge this into `main` on
+December 25, 2026.
+
+## Two things that work differently in Practice (the owner agreed to keep them)
+Both are drawn in Figure 4 of the guide.
+* **"Need a Hint?"** shows up to 3 hints on the page. Before, the button opened the tutor chat. The hints come from the same tutor.
+* **After a wrong answer** the page also names the mistake, for example "Sign Confusion". The feedback itself is the same as before.
 
 ## What changed
 | Screen | Mockup | Main files |
@@ -59,7 +65,7 @@ attendance and lesson schedules, weak competencies per learner, a choice of tuto
   PostgreSQL database with the real course (38 and 41).
 * 29 test suites without a browser pass (`npm run test:phase22` to `test:phase52`, and `scripts/test-phase53-mistake-names.ts`).
   `scripts/test-phase13.ts` was already failing before this phase, because it uses a teacher who is not verified.
-* Every page of every role was opened at 1440, 1280 and 390 pixels wide. Nothing scrolls sideways, and no page shows raw codes or errors.
+* Every page of every role was opened at 1920, 1660, 1600, 1536, 1440, 1366, 1280 and 390 pixels wide. Nothing scrolls sideways, and no page shows raw codes or errors.
 * The nine screens were compared side by side with the mockups.
 * Two tests are new: `test-phase53-mistake-names.ts` (names of the mistake types) and `test-phase54-browser.mjs` (a teacher writes a lesson and fills
   a practice set). Older tests that click buttons were changed where a button moved or got a new name. What they check stayed the same.
