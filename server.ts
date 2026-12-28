@@ -809,11 +809,11 @@ app.post("/api/lessons/:id/video", async (req: Request, res: Response) => {
     const resource = await dbService.attachLessonVideo(
       id,
       {
-        title: title || validated.title || "Mathisipan Educational Video",
+        title: title || validated.title || "Math Isip Video",
         url: validated.canonicalUrl || url,
         youtubeId: validated.videoId,
         provider: "YOUTUBE",
-        channelName: channelName || validated.channelName || "Mathisipan",
+        channelName: channelName || validated.channelName || "Math Isip",
         thumbnailUrl: thumbnailUrl || validated.thumbnailUrl || `https://img.youtube.com/vi/${validated.videoId}/hqdefault.jpg`,
         description: description || undefined,
         duration: duration || undefined,

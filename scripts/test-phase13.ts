@@ -1,10 +1,10 @@
 /**
  * Tuklas AI - Phase 13 Automated Verification Test Suite
- * Mathisipan / YouTube Video Integration
+ * Math Isip / YouTube Video Integration
  *
  * Verifies:
  * 1. URL Parser & Security Sandbox (valid formats, malicious rejection, domain enforcement)
- * 2. Curated Mathisipan Catalog & Multi-Grade Coverage (Grades 7, 8, 9, 10)
+ * 2. Math Isip list & Multi-Grade Coverage (Grades 7, 8, 9, 10)
  * 3. Search Orchestration & Quota Fallback
  * 4. Teacher Attachment & Resource Persistence (RBAC, IDOR isolation, metadata storage)
  * 5. Student Lesson Video Delivery & Honest Interaction Tracking
@@ -14,6 +14,8 @@
 import { parseYouTubeUrl } from "../src/lib/youtube/youtube-parser";
 import { YouTubeService } from "../src/lib/youtube/youtube-service";
 import { MATHISIPAN_CURATED_VIDEOS, YOUTUBE_CONFIG } from "../src/config/youtube";
+import { LESSON_VIDEO, MATH_ISIP_VIDEOS, videoRecord } from "../src/lib/curriculum/math-isip-videos";
+import { GRADE7_TERM1_LESSONS } from "../src/lib/curriculum/grade7-term1";
 import { dbService, fallbackStore } from "../src/lib/db";
 
 let totalTests = 0;
@@ -31,7 +33,7 @@ function assert(condition: boolean, testName: string, failureDetails?: string) {
 
 async function runPhase13Verification() {
   console.log("===============================================================");
-  console.log("🚀 TUKLAS AI - PHASE 13 MATHISIPAN / YOUTUBE INTEGRATION VERIFICATION");
+  console.log("🚀 TUKLAS AI - PHASE 13 MATH ISIP / YOUTUBE INTEGRATION VERIFICATION");
   console.log("===============================================================\n");
 
   // -------------------------------------------------------------------------
@@ -84,7 +86,7 @@ async function runPhase13Verification() {
     "Generates privacy-enhanced embed URL"
   );
 
-  console.log("\n📦 2. Mathisipan Curriculum Scope & Multi-Grade Coverage Tests");
+  console.log("\n📦 2. Math Isip Curriculum Scope & Multi-Grade Coverage Tests");
 
   // 2.1 Multi-Grade Coverage
   const gradesInCatalog = new Set(MATHISIPAN_CURATED_VIDEOS.map((v) => v.gradeLevel));
@@ -95,9 +97,9 @@ async function runPhase13Verification() {
 
   // 2.2 Channel attribution integrity
   const allAttributedToMathisipan = MATHISIPAN_CURATED_VIDEOS.every(
-    (v) => v.channelName === "Mathisipan" && v.channelHandle === "@mathisipan"
+    (v) => v.channelName === "Math Isip" && v.channelHandle === "@MathIsip"
   );
-  assert(allAttributedToMathisipan, "All curated videos maintain official Mathisipan channel attribution");
+  assert(allAttributedToMathisipan, "Every listed video names its channel, Math Isip");
 
   // 2.3 Search by Grade
   const g7Results = await YouTubeService.searchVideos({ gradeLevel: 7 });
@@ -110,39 +112,41 @@ async function runPhase13Verification() {
   const searchInts = await YouTubeService.searchVideos({ query: "integers" });
   assert(
     searchInts.items.length > 0 && searchInts.items.some((v) => v.title.toLowerCase().includes("integer")),
-    "Search by keyword 'integers' returns relevant Mathisipan lessons"
+    "Search by keyword 'integers' returns relevant Math Isip lessons"
   );
 
   // 2.5 Validation and Preview
-  const preview = await YouTubeService.validateAndPreview("https://www.youtube.com/watch?v=w7m3CgG6w9k");
+  const preview = await YouTubeService.validateAndPreview("https://www.youtube.com/watch?v=ymKvqkWTrVU");
   assert(
-    Boolean(preview.isValid && preview.title?.includes("Understanding Integers")),
+    Boolean(preview.isValid && preview.title?.includes("Introduction to Integers")),
     "Validation & preview resolves title from curated catalog"
   );
 
   console.log("\n📦 3. Teacher Video Attachment & Persistence Tests");
+  // since Phase 51 an administrator verifies the Mathematics teacher first
+  await dbService.grantSubjectAuthorization("usr_teacher_01", "MATH", "usr_admin_01", "test");
 
   // 3.1 Teacher attaches video to lesson
   const attachData = {
-    title: "Mathisipan: Number Line Practice",
-    url: "https://www.youtube.com/watch?v=B5q1yvV9Zk8",
-    youtubeId: "B5q1yvV9Zk8",
-    channelName: "Mathisipan",
-    thumbnailUrl: "https://img.youtube.com/vi/B5q1yvV9Zk8/hqdefault.jpg",
+    title: "Arranging Rational Numbers on a Number Line",
+    url: "https://www.youtube.com/watch?v=lz4d_qN4F4E",
+    youtubeId: "lz4d_qN4F4E",
+    channelName: "Math Isip",
+    thumbnailUrl: "https://img.youtube.com/vi/lz4d_qN4F4E/hqdefault.jpg",
     description: "Visual strategies for number lines.",
     duration: "10:15",
   };
 
   const attachedRes: any = await dbService.attachLessonVideo("lsn_01", attachData, "TEACHER", "usr_teacher_01");
   assert(
-    attachedRes.type === "YOUTUBE" && attachedRes.youtubeId === "B5q1yvV9Zk8",
+    attachedRes.type === "YOUTUBE" && attachedRes.youtubeId === "lz4d_qN4F4E",
     "Teacher successfully attaches YouTube video resource"
   );
 
   // 3.2 Extended metadata persistence
   assert(
-    attachedRes.provider === "YOUTUBE" && attachedRes.channelName === "Mathisipan",
-    "Attached resource stores provider='YOUTUBE' and channelName='Mathisipan'"
+    attachedRes.provider === "YOUTUBE" && attachedRes.channelName === "Math Isip",
+    "Attached resource stores provider='YOUTUBE' and channelName='Math Isip'"
   );
 
   // 3.3 Lesson videoUrl updated
@@ -178,9 +182,9 @@ async function runPhase13Verification() {
   assert(Boolean(ytResources && ytResources.length >= 1), "Student can retrieve embedded YouTube resources with lesson");
 
   // 4.2 Record honest video open event (no fake watch progress)
-  const videoEvent = await dbService.recordVideoOpenedEvent("usr_student_01", "lsn_01", "B5q1yvV9Zk8");
+  const videoEvent = await dbService.recordVideoOpenedEvent("usr_student_01", "lsn_01", "lz4d_qN4F4E");
   assert(
-    videoEvent.success && videoEvent.event === "VIDEO_OPENED" && videoEvent.videoId === "B5q1yvV9Zk8",
+    videoEvent.success && videoEvent.event === "VIDEO_OPENED" && videoEvent.videoId === "lz4d_qN4F4E",
     "Records transparent VIDEO_OPENED event without fabricating fake watch percentages"
   );
 
@@ -198,6 +202,17 @@ async function runPhase13Verification() {
     studentRemoveBlocked = err.message.includes("Forbidden");
   }
   assert(studentRemoveBlocked, "RBAC: Student cannot delete lesson video resources");
+
+  console.log("\n📦 The video of each lesson");
+  const ids = MATH_ISIP_VIDEOS.map((v) => v.videoId);
+  assert(new Set(ids).size === ids.length && ids.every((id) => parseYouTubeUrl(videoRecord(id).url).videoId === id), "Every listed video has its own valid YouTube link");
+  const keys = GRADE7_TERM1_LESSONS.map((l) => l.key);
+  assert(Object.keys(LESSON_VIDEO).every((k) => keys.includes(k)) && Object.values(LESSON_VIDEO).every((id) => ids.includes(id)), "Every lesson video belongs to a real lesson and is in the list");
+  assert(keys.filter((k) => !LESSON_VIDEO[k]).join() === "g7t1-w3-d5,g7t1-w6-d4", "Only the review days of Weeks 3 and 6 have no video");
+  for (const [id, word] of [["lsn_01", "Introduction"], ["lsn_02", "Addition"], ["lsn_03", "Subtraction"]]) {
+    const video: any = (await dbService.getLessonById(id))?.resources?.find((r: any) => r.type === "YOUTUBE");
+    assert(ids.includes(video?.youtubeId) && video.title.includes(word) && video.channelName === "Math Isip", `Sample lesson ${id} plays "${video?.title}"`);
+  }
 
   console.log("\n===============================================================");
   console.log(`🏁 PHASE 13 VERIFICATION SUMMARY: ${passedTests}/${totalTests} TESTS PASSED`);

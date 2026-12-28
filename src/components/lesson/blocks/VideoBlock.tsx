@@ -10,14 +10,14 @@ export interface VideoBlockProps {
 
 export function VideoBlock({ title, content, metadata }: VideoBlockProps) {
   let youtubeId = "";
-  let channelName = "Mathisipan";
+  let channelName = "Math Isip";
   let url = "";
 
   if (metadata) {
     try {
       const parsed = JSON.parse(metadata);
       youtubeId = parsed.youtubeId || "";
-      channelName = parsed.channelName || "Mathisipan";
+      channelName = parsed.channelName || "Math Isip";
       url = parsed.url || "";
     } catch {}
   }
@@ -34,7 +34,7 @@ export function VideoBlock({ title, content, metadata }: VideoBlockProps) {
         <YouTubeVideo
           videoId={youtubeId}
           url={url}
-          title={title || "Mathisipan Concept Video"}
+          title={title || "Math Isip Video"}
           channelName={channelName}
           description={content && !content.includes("http") ? content : undefined}
           bare

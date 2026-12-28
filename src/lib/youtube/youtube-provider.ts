@@ -88,7 +88,7 @@ export class YouTubeDataApiProvider implements IYouTubeProvider {
   async search(query: YouTubeSearchQuery): Promise<YouTubeSearchResult[]> {
     if (!this.apiKey) return [];
 
-    const searchQuery = `${query.query || "Mathisipan"} Mathisipan Mathematics`;
+    const searchQuery = `${query.query || "Grade 7"} Math Isip Mathematics`;
     const maxResults = Math.min(query.limit || 8, 12);
     const endpoint = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=${encodeURIComponent(
       searchQuery
@@ -116,8 +116,8 @@ export class YouTubeDataApiProvider implements IYouTubeProvider {
       .filter((item: any) => item.id?.videoId)
       .map((item: any) => {
         const vid = item.id.videoId;
-        const channelTitle = item.snippet?.channelTitle || "Mathisipan";
-        const isMathisipan = channelTitle.toLowerCase().includes("mathisipan");
+        const channelTitle = item.snippet?.channelTitle || "";
+        const isMathisipan = /math\s*isip/i.test(channelTitle);
 
         return {
           id: `yt_api_${vid}`,
@@ -149,7 +149,7 @@ export class YouTubeDataApiProvider implements IYouTubeProvider {
     if (!item) return null;
 
     const cfg = YOUTUBE_CONFIG.mathisipan;
-    const channelTitle = item.snippet?.channelTitle || "Mathisipan";
+    const channelTitle = item.snippet?.channelTitle || "";
 
     return {
       id: `yt_api_${videoId}`,
@@ -162,7 +162,7 @@ export class YouTubeDataApiProvider implements IYouTubeProvider {
       embedUrl: `${cfg.embedBaseUrl}/${videoId}`,
       canonicalUrl: `${cfg.youtubeBaseUrl}/watch?v=${videoId}`,
       source: "YOUTUBE_DATA_API",
-      isMathisipan: channelTitle.toLowerCase().includes("mathisipan"),
+      isMathisipan: /math\s*isip/i.test(channelTitle),
     };
   }
 }

@@ -8,7 +8,7 @@ import { spawn } from "child_process";
 import crypto from "crypto";
 import fs from "fs";
 
-const port = 6000 + Math.floor(Math.random() * 90), base = `http://127.0.0.1:${port}`;
+const port = 6001 + Math.floor(Math.random() * 89), base = `http://127.0.0.1:${port}`;
 const exe = process.env.CHROMIUM_PATH || fs.readdirSync("/opt/pw-browsers").filter((d) => /^chromium-\d+$/.test(d)).map((d) => `/opt/pw-browsers/${d}/chrome-linux/chrome`)[0];
 try { fs.rmSync("data/users-persistence.json", { force: true }); } catch { /* */ }
 const srv = spawn("npx", ["tsx", "server.ts"], { env: { ...process.env, PORT: String(port), NODE_ENV: "development", AI_PROVIDER: "local", AUTH_SECRET: crypto.randomBytes(32).toString("hex"), DATABASE_URL: process.env.DATABASE_URL ?? "" }, stdio: "ignore", detached: true });

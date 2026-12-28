@@ -7,6 +7,7 @@ import crypto from "crypto";
 import { spawn, spawnSync, type ChildProcess } from "child_process";
 import { PrismaClient } from "@prisma/client";
 import { GRADE7_TERM1_LESSONS, GRADE7_TERM1_QUESTIONS, GRADE7_TERM1_SKILLS } from "../src/lib/curriculum/grade7-term1";
+import { LESSON_VIDEO } from "../src/lib/curriculum/math-isip-videos";
 /** Lessons students can see. Week 1 is held back (DRAFT) until its Lesson Exemplar is supplied (Phase 49). */
 const SHOWN = GRADE7_TERM1_LESSONS.filter((l) => l.published !== false);
 const HIDDEN = GRADE7_TERM1_LESSONS.filter((l) => l.published === false);
@@ -46,6 +47,8 @@ async function main() {
     const seed2 = sh("npx", ["tsx", "prisma/seed.ts"], { SEED_CURRICULUM_ONLY: "true" });
     const c2 = await counts();
     assert(seed2.status === 0 && JSON.stringify(c1) === JSON.stringify(c2), "Seeding again changes nothing (idempotent)");
+    const videos = await db.lessonResource.findMany({ where: { type: "YOUTUBE" }, include: { lesson: true } });
+    assert(videos.length === Object.keys(LESSON_VIDEO).length && videos.every((v) => v.channelName === "Math Isip" && v.lesson.videoUrl === v.url), `${videos.length} lessons have their Math Isip video, and seeding again adds no second one`);
     const terms = await db.term.findMany({ include: { units: { orderBy: { sequenceOrder: "asc" } } }, orderBy: { termNumber: "asc" } });
     assert(terms.length === 2 && terms[0].units.length === 2 && terms[1].units.length === 1, "Term 1 has the 2 new units; Term 2 holds the integers unit");
     assert(terms[1].units[0].title === "Number and Algebra: Integers", "Integers are filed under Term 2, as in the Budget of Work");
@@ -56,10 +59,17 @@ async function main() {
     const t2 = terms[1].units[0];
     const t1 = terms[0];
     await db.unit.update({ where: { id: t2.id }, data: { termId: t1.id, title: "Numbers and Algebraic Expressions" } });
+    // a course loaded before there were lesson videos, and a lesson with a teacher's own video
+    const [older, own] = videos;
+    await db.lessonResource.delete({ where: { id: older.id } }); await db.lesson.update({ where: { id: older.lessonId }, data: { videoUrl: null } });
+    await db.lessonResource.update({ where: { id: own.id }, data: { title: "My own video", youtubeId: "KvL5aV9T-nI", url: "https://www.youtube.com/watch?v=KvL5aV9T-nI", channelName: "MathSciYa" } });
     const seed3 = sh("npx", ["tsx", "prisma/seed.ts"], { SEED_CURRICULUM_ONLY: "true" });
     const moved = await db.unit.findUnique({ where: { id: t2.id }, include: { term: true, lessons: true } });
     assert(seed3.status === 0 && moved?.term.termNumber === 2 && moved.title === "Number and Algebra: Integers" && moved.lessons.length === 1, "A database seeded the old way is migrated in place (same unit and lesson ids, no duplicates)");
     assert((await db.unit.count()) === c1.units, "No extra unit was created by the migration");
+    const after = async (lessonId: string) => (await db.lessonResource.findMany({ where: { lessonId, type: "YOUTUBE" } })).map((r) => r.youtubeId).join();
+    assert((await after(older.lessonId)) === older.youtubeId, "A lesson without a video gets its video");
+    assert((await after(own.lessonId)) === "KvL5aV9T-nI", "A lesson with a teacher's own video keeps it");
 
     console.log("\n--- C. Using it through the API ---");
     const adminEmail = `p38.admin.${run}@example.edu`, adminPassword = `Boot-strap-${run}9`;

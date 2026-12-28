@@ -12,7 +12,7 @@ export interface YouTubeVideoProps {
   onVideoOpened?: () => void;
   className?: string;
   compact?: boolean;
-  /** A shorter card title, such as "Mathisipan Video • Lesson 8". The video's own title is then shown under the player. */
+  /** A shorter card title, such as "Math Isip Video • Lesson 8". The video's own title is then shown under the player. */
   heading?: string;
   /** Without the white card, for a video inside another card. */
   bare?: boolean;
@@ -21,8 +21,8 @@ export interface YouTubeVideoProps {
 export function YouTubeVideo({
   videoId: initialVideoId,
   url,
-  title = "Mathisipan Educational Video",
-  channelName = "Mathisipan",
+  title = "Math Isip Video",
+  channelName = "Math Isip",
   description,
   onVideoOpened,
   className = "",

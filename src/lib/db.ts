@@ -3,6 +3,7 @@
  * Singleton Prisma Client with Phase 4 Learning Path & Prerequisite Engine and resilient sandbox fallback.
  */
 
+import { videoRecord } from "./curriculum/math-isip-videos";
 import { isGradableType, parseChoiceBlock } from "./lesson/block-grading";
 import { findUnfinishedBlock, TEMPLATE_MARK } from "./lesson/template-mark";
 
@@ -471,11 +472,7 @@ export const fallbackStore: SeedDataStore = {
           {
             id: "res_yt_01",
             lessonId: "lsn_01",
-            type: "YOUTUBE",
-            title: "Mathisipan: Introduction to Integers and Real-World Applications",
-            url: "https://www.youtube.com/watch?v=oxkHZZpP2oQ",
-            youtubeId: "oxkHZZpP2oQ",
-            notes: "Curated learning video aligned with DepEd Grade 7 standards.",
+            ...videoRecord("ymKvqkWTrVU"),
             sequenceOrder: 1,
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -533,10 +530,10 @@ export const fallbackStore: SeedDataStore = {
             type: "VIDEO",
             sequenceOrder: 3,
             title: "3. Curated Concept Video",
-            content: "Watch this curated video explanation illustrating integers in everyday Philippine contexts.",
+            content: "Watch this video about integers. It is in Tagalog.",
             metadata: JSON.stringify({
-              youtubeId: "oxkHZZpP2oQ",
-              url: "https://www.youtube.com/watch?v=oxkHZZpP2oQ",
+              youtubeId: "ymKvqkWTrVU",
+              url: "https://www.youtube.com/watch?v=ymKvqkWTrVU",
             }),
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -661,24 +658,14 @@ export const fallbackStore: SeedDataStore = {
         estimatedMinutes: 25,
         createdAt: new Date("2026-09-05"),
         updatedAt: new Date(),
-        videoUrl: "https://www.youtube.com/watch?v=k5uW2t9xL6E",
+        videoUrl: videoRecord("gLQoEzKKTyQ").url,
         skillIds: ["skl_04", "skl_05"],
         resources: [
           {
             id: "res_yt_02",
             lessonId: "lsn_02",
-            type: "YOUTUBE",
-            title: "Mathisipan: Addition of Integers (Same Signs and Different Signs)",
-            url: "https://www.youtube.com/watch?v=k5uW2t9xL6E",
-            youtubeId: "k5uW2t9xL6E",
-            provider: "YOUTUBE",
-            channelName: "Mathisipan",
-            thumbnailUrl: "https://img.youtube.com/vi/k5uW2t9xL6E/hqdefault.jpg",
-            description: "Visual counter method and number line moves for adding integers with same and different signs.",
-            duration: "15:20",
-            status: "APPROVED",
+            ...videoRecord("gLQoEzKKTyQ"),
             addedBy: "usr_teacher_01",
-            notes: "Curated learning video from Mathisipan covering zero pairs and number line addition.",
             sequenceOrder: 1,
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -750,24 +737,14 @@ export const fallbackStore: SeedDataStore = {
         estimatedMinutes: 25,
         createdAt: new Date("2026-09-10"),
         updatedAt: new Date(),
-        videoUrl: "https://www.youtube.com/watch?v=M8rK9p4q2Ds",
+        videoUrl: videoRecord("Er79fRnUK24").url,
         skillIds: ["skl_06"],
         resources: [
           {
             id: "res_yt_03",
             lessonId: "lsn_03",
-            type: "YOUTUBE",
-            title: "Mathisipan: Subtraction of Integers and the Additive Inverse",
-            url: "https://www.youtube.com/watch?v=M8rK9p4q2Ds",
-            youtubeId: "M8rK9p4q2Ds",
-            provider: "YOUTUBE",
-            channelName: "Mathisipan",
-            thumbnailUrl: "https://img.youtube.com/vi/M8rK9p4q2Ds/hqdefault.jpg",
-            description: "Why subtracting a negative number is equivalent to adding a positive number. Conceptual and algebraic proofs.",
-            duration: "14:10",
-            status: "APPROVED",
+            ...videoRecord("Er79fRnUK24"),
             addedBy: "usr_teacher_01",
-            notes: "Curated learning video explaining why subtracting is equivalent to adding the opposite.",
             sequenceOrder: 1,
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -3480,7 +3457,7 @@ export const dbService = {
   // -------------------------------------------------------------
 
   /**
-   * Attach a verified YouTube / Mathisipan educational video to a lesson
+   * Attach a YouTube video to a lesson
    */
   async attachLessonVideo(
     lessonId: string,
@@ -3514,7 +3491,7 @@ export const dbService = {
 
     const nextOrder = (lesson.resources?.length || 0) + 1;
     const provider = data.provider || "YOUTUBE";
-    const channelName = data.channelName || "Mathisipan";
+    const channelName = data.channelName || "Math Isip";
     const thumbnailUrl = data.thumbnailUrl || `https://img.youtube.com/vi/${data.youtubeId}/hqdefault.jpg`;
     const status = data.status || "APPROVED";
     const addedBy = data.addedBy || userId;

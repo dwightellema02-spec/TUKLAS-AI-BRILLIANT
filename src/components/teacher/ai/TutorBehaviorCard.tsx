@@ -53,7 +53,7 @@ export function AdaptiveRulesCard() {
   ];
   return (
     <Panel headingLevel={3} title="Adaptive Loop Thresholds & Rules">
-      <SettingRow stack title="Starting Point Calibration (RMA Phase 52)" text="Sets the first practice level from the learner's RMA record. Their own answers take over after that.">
+      <SettingRow stack title="Starting Point Calibration (RMA)" text="Sets the first practice level from the learner's RMA record. Their own answers take over after that.">
         <FixedValue>RMA Map ({joined(startsAt("EASY"))} → Easy; {joined(startsAt("MEDIUM"))} → Medium)</FixedValue>
       </SettingRow>
       <SettingRow stack title="Review Trigger Threshold" text="Sends the learner to a guided review of the skill before more practice.">

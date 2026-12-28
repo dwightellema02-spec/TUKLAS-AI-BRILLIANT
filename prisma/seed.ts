@@ -12,7 +12,7 @@ const prisma = new PrismaClient();
 export async function seedDatabase() {
   // SEED_CURRICULUM_ONLY=true seeds only the MATATAG Grade 7 curriculum (no accounts, no progress),
   // which is the safe way to initialise a production database.
-  const curriculumOnly = process.env.SEED_CURRICULUM_ONLY === "true";
+  const curriculumOnly = process.env.SEED_CURRICULUM_ONLY === "true" || process.argv.includes("--curriculum"); // npm run seed:curriculum
   if (!curriculumOnly && process.env.NODE_ENV === "production" && process.env.SEED_DEMO_USERS_IN_PRODUCTION !== "I_UNDERSTAND_THESE_PASSWORDS_ARE_PUBLIC") {
     console.error(
       "Refusing to seed in production: this script creates student/teacher/ADMIN accounts with a publicly known password. " +

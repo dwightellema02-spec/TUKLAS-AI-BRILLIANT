@@ -276,7 +276,7 @@ export default function TeacherClassDetailPage({
         onChange={showTab}
         items={[
           { id: "roster", label: `Roster & Activity (${learners.length})` },
-          { id: "rma", label: "RMA Phase 52 Results" },
+          { id: "rma", label: "RMA Results" },
           { id: "access", label: "Lesson Access" },
           { id: "assignments", label: "Assignments & Tasks" },
           { id: "mastery", label: "Mastery Spread" },

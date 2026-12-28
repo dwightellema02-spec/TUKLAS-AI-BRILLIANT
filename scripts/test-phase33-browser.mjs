@@ -9,7 +9,7 @@ import { spawn } from "child_process";
 import crypto from "crypto";
 import fs from "fs";
 
-const port = 5000 + Math.floor(Math.random() * 90);
+const port = 5000 + Math.floor(Math.random() * 55);
 const base = `http://127.0.0.1:${port}`;
 const exe = process.env.CHROMIUM_PATH || fs.readdirSync("/opt/pw-browsers").filter((d) => /^chromium-\d+$/.test(d)).map((d) => `/opt/pw-browsers/${d}/chrome-linux/chrome`)[0];
 try { fs.rmSync("data/users-persistence.json", { force: true }); } catch { /* */ }

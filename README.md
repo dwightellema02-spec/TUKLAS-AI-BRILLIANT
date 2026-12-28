@@ -22,7 +22,7 @@ The architecture is built completely from scratch with a modular, data-driven de
 
 - [x] **Phase 1: Project Foundation** — Clean Next.js-style modular App Router layout, brand identity, accessible primitives, and foundation routes.
 - [x] **Phase 2: Database + Authentication Foundation** — PostgreSQL & Prisma ORM, bcrypt password hashing, HMAC-SHA256 session tokens, RBAC gates, and full-stack Express server.
-- [x] **Phase 3: Curriculum System + Teacher Content Studio** — Curriculum hierarchy explorer, lesson authoring studio, YouTube/Mathisipan resource validation, document storage metadata, modular content blocks, publishing lifecycle, and student lesson reader.
+- [x] **Phase 3: Curriculum System + Teacher Content Studio** — Curriculum hierarchy explorer, lesson authoring studio, YouTube (Math Isip) resource validation, document storage metadata, modular content blocks, publishing lifecycle, and student lesson reader.
 - [x] **Phase 4: Learning Path + Prerequisite System** — Visual learning path progression, curriculum sequencing, skill prerequisite DAG with cycle-detection, lesson access gating, deterministic next-activity recommendation, continue learning engine, and teacher learning-path management.
 - [x] **Phase 5: Interactive Lesson Engine** — 10 modular content block types, KaTeX mathematical notation, interactive Number Line Explorer, formative Checkpoint block with attempt tracking, worked Example progressive reveal, YouTube validated player, and student Resume Engine.
 - [x] **Phase 6: Question + Practice Engine** — 7 question types, server-side mathematical QuestionValidator, attempt history tracking, retry system, deterministic practice sets, student practice UI with review mode, teacher question bank, and question authoring studio.
@@ -182,7 +182,7 @@ Lesson
   ↓
 2. Explanation (LaTeX math & formal definition)
   ↓
-3. Curated Resource (Mathisipan YouTube embed)
+3. Curated Resource (Math Isip YouTube embed, see docs/LESSON_VIDEOS.md)
   ↓
 4. Worked Example (Progressive steps & hidden answer)
   ↓

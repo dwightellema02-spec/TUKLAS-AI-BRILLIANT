@@ -19,7 +19,9 @@ const T = (await j("POST", "/api/auth/login", null, { email: `bt.${run}@example.
 const S = (await j("POST", "/api/auth/register", null, { name: "Walk", email: `bs.${run}@example.edu`, password: "Sturdy-Pass1" })).token;
 const lessons = (await j("GET", "/api/lessons", S)).data;
 const browser = await chromium.launch({ executablePath: exe, args: ["--no-sandbox"] });
-const watch = (p, bag) => {
+const watch = async (p, bag) => {
+  // the lesson video: an empty page stands in for YouTube, so the result does not depend on it
+  await p.route(/^https:\/\/[^/]*(youtube|youtube-nocookie|ytimg)\.com\//, (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Video</title>" }));
   p.on("pageerror", (e) => { if (!/WebSocket/i.test(e.message)) bag.push(`pageerror ${e.message}`); });
   p.on("console", (m) => { if (m.type() === "error" && !/WebSocket|favicon|Failed to load resource/i.test(m.text())) bag.push(`console ${m.text().slice(0, 160)}`); });
 };
@@ -28,7 +30,7 @@ const watch = (p, bag) => {
 const sErr = [];
 const sctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
 await sctx.addCookies([{ name: "tuklas_session", value: S, url: base }]);
-const sp = await sctx.newPage(); watch(sp, sErr);
+const sp = await sctx.newPage(); await watch(sp, sErr);
 // A new student can open only the first lesson (the rest unlock in order): Week 1, Day 1 (it has a diagram and math). Every diagram's validity is also checked by test-phase38-curriculum.ts.
 const withDiagrams = [/Week 1, Day 1:/].map((re) => lessons.find((l) => re.test(l.title)));
 let images = 0, brokenImages = 0, mathErrors = 0, overflow = 0, katex = 0;
@@ -60,7 +62,7 @@ check(/Requires completion of/.test(path), "Locked lessons say what unlocks them
 const tErr = [];
 const tctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await tctx.addCookies([{ name: "tuklas_session", value: T, url: base }]);
-const tp = await tctx.newPage(); watch(tp, tErr);
+const tp = await tctx.newPage(); await watch(tp, tErr);
 await tp.goto(`${base}/teacher/curriculum`); await tp.waitForTimeout(2500);
 const cur = await tp.innerText("main");
 check(/Term 1 · Unit 1/i.test(cur) && /Term 2 · Unit 1/i.test(cur) && /Number and Algebra: Integers/.test(cur), "Teacher curriculum screen lists both terms, including the Term 2 integers unit");
