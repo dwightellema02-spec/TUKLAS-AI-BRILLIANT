@@ -302,15 +302,16 @@ export default function StudentLessonPage({ lessonId, onNavigate }: StudentLesso
     />
   );
 
-  // Attached Mathisipan Educational Video Resource (left out when the open section already plays the same video)
+  // The lesson's video (left out when the open section already plays the same video)
   const attachedVideo = lesson?.resources?.find((r: any) => r.type === "YOUTUBE") || (lesson?.videoUrl ? { youtubeId: lesson.videoUrl, title: lesson.title, url: lesson.videoUrl } : null);
   const playsHere = viewMode === "step" && currentBlock?.type === "VIDEO" && !!attachedVideo?.youtubeId && `${currentBlock.metadata ?? ""}${currentBlock.content}`.includes(attachedVideo.youtubeId);
   const videoCard = attachedVideo && !playsHere && (
     <YouTubeVideo
       videoId={attachedVideo.youtubeId}
       url={attachedVideo.url}
-      title={attachedVideo.title || `${lesson.title} - Mathisipan Concept Video`}
-      heading={`Mathisipan Video${lessonNumber ? ` • Lesson ${lessonNumber}` : ""}`}
+      title={attachedVideo.title || `${lesson.title} - Math Isip Video`}
+      heading={`${attachedVideo.channelName || "Math Isip"} Video${lessonNumber ? ` • Lesson ${lessonNumber}` : ""}`}
+      channelName={attachedVideo.channelName || undefined}
       description={attachedVideo.notes}
       onVideoOpened={() => {
         fetch(`/api/student/lessons/${lessonId}/video-event`, {

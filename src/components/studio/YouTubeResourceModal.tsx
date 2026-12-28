@@ -216,7 +216,7 @@ export function YouTubeResourceModal({
         </>
       }
     >
-      <Tabs idBase="video" label="How to find the video" value={activeTab} onChange={switchTab} items={[{ id: "search", label: "Search Mathisipan" }, { id: "url", label: "Paste a Link" }]} />
+      <Tabs idBase="video" label="How to find the video" value={activeTab} onChange={switchTab} items={[{ id: "search", label: "Search Math Isip" }, { id: "url", label: "Paste a Link" }]} />
       <TabPanel idBase="video" value={activeTab} className="pt-4 space-y-4">
         {searchMessage && <p className={noteWarn}>{searchMessage}</p>}
 
@@ -273,7 +273,7 @@ export function YouTubeResourceModal({
                 <VideoCheck video={selectedVideo} />
                 <div className="space-y-3.5">
                   <div><label htmlFor="video-title" className={fieldLabel}>Video title</label><input id="video-title" type="text" value={selectedVideo.title} onChange={(e) => setSelectedVideo({ ...selectedVideo, title: e.target.value })} placeholder="Title learners will see" className={field} /></div>
-                  <div><label htmlFor="video-owner" className={fieldLabel}>Channel name</label><input id="video-owner" type="text" value={selectedVideo.channelName} onChange={(e) => setSelectedVideo({ ...selectedVideo, channelName: e.target.value })} placeholder="e.g. Mathisipan" className={field} /></div>
+                  <div><label htmlFor="video-owner" className={fieldLabel}>Channel name</label><input id="video-owner" type="text" value={selectedVideo.channelName} onChange={(e) => setSelectedVideo({ ...selectedVideo, channelName: e.target.value })} placeholder="e.g. Math Isip" className={field} /></div>
                   <div><label htmlFor="video-note" className={fieldLabel}>Note for learners (optional)</label><textarea id="video-note" rows={2} value={selectedVideo.notes ?? ""} onChange={(e) => setSelectedVideo({ ...selectedVideo, notes: e.target.value })} placeholder="What to watch for" className={textarea} /></div>
                 </div>
               </div>

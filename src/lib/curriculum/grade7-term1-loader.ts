@@ -5,6 +5,7 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import { GRADE7_TERM1_UNITS, GRADE7_TERM1_COMPETENCIES, GRADE7_TERM1_SKILLS, GRADE7_TERM1_LESSONS, GRADE7_TERM1_QUESTIONS } from "./grade7-term1";
+import { LESSON_VIDEO, videoRecord } from "./math-isip-videos";
 
 /**
  * Titles of the weekly lessons that Phase 49 replaced with one lesson per day (each week held several days of content in one lesson).
@@ -88,6 +89,12 @@ export async function loadGrade7Term1(prisma: PrismaClient, termId: string, opts
     else if (l.published === false && lesson.status === "PUBLISHED") {
       // a lesson that must not be shown yet (its Lesson Exemplar has not been supplied): a database seeded earlier may have it published
       await prisma.lesson.update({ where: { id: lesson.id }, data: { status: "DRAFT" } });
+    }
+    // the lesson's video, also for a course loaded before there were videos; a lesson that has a video keeps its own
+    if (LESSON_VIDEO[l.key] && !(await prisma.lessonResource.findFirst({ where: { lessonId: lesson.id, type: "YOUTUBE" }, select: { id: true } }))) {
+      const video = videoRecord(LESSON_VIDEO[l.key]);
+      await prisma.lessonResource.create({ data: { lessonId: lesson.id, ...video, sequenceOrder: (await prisma.lessonResource.count({ where: { lessonId: lesson.id } })) + 1 } });
+      await prisma.lesson.update({ where: { id: lesson.id }, data: { videoUrl: video.url } });
     }
     lessonIds[l.key] = lesson.id;
     for (const k of l.skills) {

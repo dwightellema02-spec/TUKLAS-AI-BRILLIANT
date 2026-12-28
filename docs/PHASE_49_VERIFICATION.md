@@ -21,5 +21,5 @@ Date: 2026-10-16. Goal: a week has several days of study, so the platform must n
 * A teacher has not read the 25 lessons against the exemplars. Treat them as a first draft until one has.
 * **Decision to confirm:** the BOW puts money problems in Week 4; the exemplars teach them in Week 5. The platform follows the exemplars.
 * Term 1 Weeks 7-10 (rational numbers, roots, irrational numbers) are not built (no exemplars supplied).
-* Lesson videos are not attached; the YouTube links sent earlier were never matched to days (they cannot be checked from here).
+* Lesson videos are not attached; the YouTube links sent earlier were never matched to days (they cannot be checked from here). **Update, December 28, 2026:** 23 lessons now have a Math Isip video, see [LESSON_VIDEOS.md](LESSON_VIDEOS.md).
 * The tutor with a live model (`AI_PROVIDER=gemini`) was never run.

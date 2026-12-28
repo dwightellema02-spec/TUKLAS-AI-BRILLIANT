@@ -1,5 +1,7 @@
 # Tuklas AI — Mathisipan / YouTube Video Integration Specification
 
+> **Update, December 28, 2026:** the channel is **Math Isip** (`@MathIsip`). The screens now use that name, and the sample video list was replaced with real videos. See [LESSON_VIDEOS.md](LESSON_VIDEOS.md). The text below is the original specification.
+
 ## 1. Overview & Architecture
 
 The Mathisipan / YouTube Video Integration brings curriculum-aligned multimedia resources into Tuklas AI without compromising pedagogical boundaries, student privacy, or intellectual property rights.

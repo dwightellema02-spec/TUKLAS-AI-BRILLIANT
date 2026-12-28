@@ -71,7 +71,7 @@ export class YouTubeService {
         if (err.message === "QUOTA_EXCEEDED") {
           quotaExceeded = true;
           fallbackUsed = true;
-          message = "YouTube search API quota exceeded. Switched to verified Mathisipan curated catalog.";
+          message = "YouTube search API quota exceeded. Showing the Math Isip list instead.";
           console.warn("YouTube API Quota exceeded, activating Mathisipan curated catalog fallback.");
         } else {
           console.warn("YouTube Data API call failed, falling back to curated catalog:", err.message);
@@ -138,7 +138,7 @@ export class YouTubeService {
 
     return {
       ...parsed,
-      title: parsed.title || `Mathisipan / YouTube Video (${parsed.videoId})`,
+      title: parsed.title || `YouTube Video (${parsed.videoId})`,
       channelName: parsed.channelName || YOUTUBE_CONFIG.mathisipan.channelName,
     };
   }

@@ -144,7 +144,7 @@ function VideoFields({ block, onChange }: { block: ContentBlock; onChange: Chang
           className={field}
         />
       </Field>
-      <Field id="video-channel" label="Channel name" tip="Shown under the video. It says Mathisipan when this is empty."><input id="video-channel" type="text" value={meta.channelName || ""} onChange={(e) => setMeta({ channelName: e.target.value })} placeholder="Mathisipan" className={field} /></Field>
+      <Field id="video-channel" label="Channel name" tip="Shown under the video. It says Math Isip when this is empty."><input id="video-channel" type="text" value={meta.channelName || ""} onChange={(e) => setMeta({ channelName: e.target.value })} placeholder="Math Isip" className={field} /></Field>
       <TextField block={block} onChange={onChange} rows={2} label="What to watch for" placeholder="Tell learners why they should watch this video" />
     </>
   );
