@@ -21,7 +21,7 @@ const section = (t: string) => console.log(`\n--- ${t} ---`);
 const meta = (o: object) => JSON.stringify(o);
 
 async function main() {
-  const port = 4000 + Math.floor(Math.random() * 90);
+  const port = 4000 + Math.floor(Math.random() * 40);
   const base = `http://127.0.0.1:${port}`;
   const secret = crypto.randomBytes(32).toString("hex");
   const signToken = (payload: object) => { const enc = Buffer.from(JSON.stringify(payload)).toString("base64url"); return `${enc}.${crypto.createHmac("sha256", secret).update(enc).digest("base64url")}`; };

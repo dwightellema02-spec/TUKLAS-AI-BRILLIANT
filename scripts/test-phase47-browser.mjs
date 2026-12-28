@@ -10,7 +10,7 @@ import crypto from "crypto";
 import fs from "fs";
 
 const external = !!process.env.BASE_URL;
-const port = 6000 + Math.floor(Math.random() * 90);
+const port = 6001 + Math.floor(Math.random() * 89);
 const base = process.env.BASE_URL || `http://127.0.0.1:${port}`;
 const exe = process.env.CHROMIUM_PATH || fs.readdirSync("/opt/pw-browsers").filter((d) => /^chromium-\d+$/.test(d)).map((d) => `/opt/pw-browsers/${d}/chrome-linux/chrome`).find((p) => fs.existsSync(p));
 const shots = process.env.SCREENSHOT_DIR; if (shots) fs.mkdirSync(shots, { recursive: true });

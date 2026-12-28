@@ -17,7 +17,7 @@ const assert = (c: boolean, m: string) => { if (c) { passed++; if (process.env.V
 const section = (t: string) => console.log(`\n--- ${t} ---`);
 
 async function main() {
-  const port = 6500 + Math.floor(Math.random() * 90), base = `http://127.0.0.1:${port}`;
+  const port = 6500 + Math.floor(Math.random() * 60), base = `http://127.0.0.1:${port}`;
   let server: ChildProcess | undefined;
   const api = async (m: string, p: string, t?: string, b?: unknown) => {
     const r = await fetch(base + p, { method: m, headers: { ...(b !== undefined ? { "Content-Type": "application/json" } : {}), ...(t ? { Authorization: `Bearer ${t}` } : {}) }, body: b !== undefined ? JSON.stringify(b) : undefined });
