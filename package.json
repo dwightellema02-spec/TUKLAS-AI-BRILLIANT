@@ -78,6 +78,7 @@
     "build:vercel": "esbuild serverless/entry.ts --bundle --platform=node --format=esm --packages=external --outfile=build/serverless.mjs --log-level=warning",
     "vercel-build": "prisma generate && vite build && npm run build:vercel",
     "setup:db": "tsx scripts/setup-database.ts",
+    "seed:curriculum": "tsx prisma/seed.ts --curriculum",
     "test:phase48": "tsx scripts/test-phase48-store.ts",
     "test:phase48:pg": "tsx scripts/test-phase48-serverless.ts",
     "test:phase49": "tsx scripts/test-phase49-alignment.ts",
@@ -88,8 +89,7 @@
     "test:phase52:pg": "tsx scripts/test-phase52-prisma.ts"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts",
-    "seed:curriculum": "SEED_CURRICULUM_ONLY=true tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@fontsource/caveat": "^5.3.1",
