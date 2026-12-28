@@ -30,7 +30,7 @@ export function RmaStartingPointCard({
     <section className="@container bg-white rounded-2xl border border-[#D9E2F5] shadow-card overflow-hidden h-full flex flex-col" aria-labelledby="where-you-start">
       <h2 id="where-you-start" className="flex items-center gap-2.5 px-4 sm:px-5 pt-4 lg:pt-3 pb-3 lg:pb-2.5 text-[17px] sm:text-lg font-bold text-tuklas-topbar">
         <Goal aria-hidden="true" className="w-[22px] h-[22px] shrink-0" />
-        <span>Where You Start{data && <span className="lg:hidden"> (RMA Phase 52)</span>}</span>
+        <span>Where You Start{data && <span className="lg:hidden"> (RMA)</span>}</span>
       </h2>
       <div className="flex-1 bg-gradient-to-br from-white to-[#F1F5FF] border-t border-[#E6ECFA] px-4 sm:px-5 py-4 lg:py-3 grid grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_auto] gap-x-0 gap-y-3 items-center">
         <div className="contents" data-testid={data ? "rma-starting-point" : undefined}>
@@ -40,7 +40,7 @@ export function RmaStartingPointCard({
               {data && (
                 <span className="hidden lg:inline-flex items-center gap-2 bg-tuklas-navy-btn text-white text-[15px] font-semibold rounded-lg px-4 py-1.5">
                   <BarChart3 aria-hidden="true" className="w-4 h-4" />
-                  RMA Phase 52
+                  RMA
                 </span>
               )}
               <p className="text-[15px] sm:text-base font-semibold text-tuklas-topbar leading-snug">{data ? "Your starting point is set! Let's begin your learning journey." : note}</p>

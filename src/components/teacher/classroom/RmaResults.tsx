@@ -33,8 +33,8 @@ export function RmaResults({ rma, access, onShowLessons }: { rma: ClassRma; acce
 
       <div className="grid gap-5 min-[1400px]:grid-cols-[minmax(0,2.34fr)_minmax(0,1fr)] items-start">
         <section aria-labelledby="rma-sheet-title" className="min-w-0">
-          <h2 id="rma-sheet-title" className={heading}>RMA Phase 52 Data Recording Sheet (BOSY & EOSY)</h2>
-          <Panel headingLevel={3} title={entering ? `Enter ${rma.period} Results` : "RMA Phase 52 Learner Records"} className="mt-3">
+          <h2 id="rma-sheet-title" className={heading}>RMA Data Recording Sheet (BOSY & EOSY)</h2>
+          <Panel headingLevel={3} title={entering ? `Enter ${rma.period} Results` : "RMA Learner Records"} className="mt-3">
             {!view ? <p className="text-sm text-slate-600">Loading learners...</p> : view.students.length === 0 ? (
               <p className="text-sm text-slate-600">No learner is in this class yet. Share the class code or add learners in the Roster tab first.</p>
             ) : entering ? (

@@ -53,7 +53,7 @@ export function RmaSummaryPanel({ rma, onSwitchPeriod }: { rma: ClassRma; onSwit
     <section aria-labelledby="rma-summary-title" className="bg-white rounded-2xl border border-[#D9E2F5] shadow-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div>
-          <h2 id="rma-summary-title" className="text-[17px] sm:text-lg font-bold text-tuklas-topbar leading-snug">DepEd Rapid Mathematics Assessment (RMA) • Phase 52 Summary</h2>
+          <h2 id="rma-summary-title" className="text-[17px] sm:text-lg font-bold text-tuklas-topbar leading-snug">DepEd Rapid Mathematics Assessment (RMA) Summary</h2>
           <p className="mt-0.5 text-sm text-slate-600">{RMA_PERIOD_NAME[rma.period]} • {s.recorded} of {s.enrolled} learners recorded</p>
         </div>
         <div role="tablist" aria-label="RMA period" className="flex p-1 rounded-lg bg-[#EAF0FD]">
